@@ -1,1 +1,19 @@
-{"asso":{"nom":"Association des habitants des Parcs","beneficiaire":"Association des habitants des Parcs","iban":"","bic":"GKCCBEBB","email":"associationlesparcs@gmail.com","annee":2026,"cotisation":10,"cotisEnLigne":true,"intro":"","whatsapp":"","facebook":"","adhesion":""},"evenements":[],"actualites":[]}
+{
+ "asso": {
+  "nom": "Association des habitants des Parcs",
+  "beneficiaire": "ASSOCIATION LES PARCS",
+  "iban": "BE77068961678942",
+  "bic": "GKCCBEBB",
+  "email": "associationlesparcs@gmail.com",
+  "annee": 2026,
+  "cotisation": 10,
+  "cotisEnLigne": true,
+  "intro": "",
+  "whatsapp": "",
+  "facebook": "",
+  "adhesion": ""
+ },
+ "evenements": [],
+ "actualites": [],
+ "maj": "2026-12-20T14:30:27.693Z"
+}
