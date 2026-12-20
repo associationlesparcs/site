@@ -4,7 +4,7 @@
   "beneficiaire": "ASSOCIATION LES PARCS",
   "iban": "BE77068961678942",
   "bic": "GKCCBEBB",
-  "email": "associationlesparcs@gmail.com",
+  "email": "hello@associationlesparcs.be",
   "annee": 2026,
   "cotisation": 10,
   "cotisEnLigne": true,
@@ -15,5 +15,5 @@
  },
  "evenements": [],
  "actualites": [],
- "maj": "2026-12-20T14:30:27.693Z"
+ "maj": "2026-12-20T15:47:18.566Z"
 }
