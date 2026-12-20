@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les Parcs – Espace des membres</title>
+<meta name="description" content="Association des habitants des Parcs (Embourg) : agenda, actualités, cotisation et adhésion.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+/* VOICE: accueillant mais sobre — la lettre d'information d'une association de quartier.
+   IDEA: le panneau d'affichage du quartier : l'agenda d'abord, puis les annonces.
+   PICTURE: l'agenda, avec de grands blocs de date ; les QR de paiement en fenêtre.
+   COLOUR and TYPE: blanc et gris clair, vert très foncé pour l'action ; Inter.
+   LAYOUT: bandeau d'accueil, agenda en cartes, annonces, cotisation, adhésion, contacts. */
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f7,#0e1012);--card:light-dark(#fff,#16181b);--ink:light-dark(#111827,#e6e8eb);--mute:light-dark(#6b7280,#9aa1ab);--line:light-dark(#e5e7eb,#262a2f);--pri:light-dark(#12261b,#d9ece0);--on:light-dark(#fff,#0e1a13);--acc:light-dark(#1f6f43,#7fcf9f);--soft:light-dark(#eef4f0,#17241c);--nb:light-dark(#f1f2f4,#1d2024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance;font-weight:650}
+a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.w{max-width:1080px;margin:auto;padding:0 max(4vw,16px)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px system-ui,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--pri);border-color:var(--pri);color:var(--on)}.btn:hover{filter:brightness(.97)}
+.btn:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mute{color:var(--mute)}.small{font-size:14px}
+.sec{padding:40px 0 8px}.sec>h2{font-size:24px;margin-bottom:6px}.sec>p.lead{margin:0 0 18px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top .w{display:flex;align-items:center;gap:14px;min-height:62px}
+.mono{width:34px;height:34px;border-radius:8px;background:var(--pri);color:var(--on);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.brand b{display:block;font-size:15px}.brand span{font-size:12.5px;color:var(--mute)}
+.top nav{margin-left:auto;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.top nav a{color:var(--mute);text-decoration:none;padding:8px 11px;border-radius:7px;font-weight:500;font-size:14.5px;flex:none}.top nav a:hover{color:var(--ink);background:var(--nb)}
+.hero{background:var(--pri);color:var(--on)}
+.hero .w{padding-top:clamp(30px,5vw,56px);padding-bottom:clamp(30px,5vw,56px);display:grid;gap:24px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:end}
+.hero h1{font-size:clamp(30px,4.4vw,46px)}.hero p{margin:12px 0 0;opacity:.85;max-width:60ch;white-space:pre-line}
+.axes{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.axes span{border:1px solid color-mix(in srgb,var(--on) 35%,transparent);border-radius:99px;padding:4px 12px;font-size:13.5px}
+.hero .quick{display:grid;gap:10px}.hero .quick .btn{justify-content:center;background:transparent;color:var(--on);border-color:color-mix(in srgb,var(--on) 40%,transparent)}
+.hero .quick .btn.p{background:var(--on);color:var(--pri);border-color:var(--on)}
+@media(max-width:760px){.hero .w{grid-template-columns:1fr}.top nav{display:none}}
+</style>
+<header class="top"><div class="w"><div class="mono">AP</div><div class="brand"><b id="nom">Association des habitants des Parcs</b><span>Espace des membres · Embourg</span></div>
+<nav aria-label="Sections"><a href="#agenda">Agenda</a><a href="#actualites">Actualités</a><a href="#cotisation">Cotisation</a><a href="#adherer">Adhérer</a></nav></div></header>
+<section class="hero"><div class="w"><div><h1>Bienvenue dans votre quartier</h1><p id="intro">Retrouvez ici nos prochains rendez-vous, les actualités de l'association et tout ce qui vous demande une action : inscription, paiement, cotisation.</p><div class="axes"><span>Convivialité</span><span>Solidarité</span><span>Sécurité</span></div></div>
+<div class="quick" id="quick"></div></div></section>
+
+<style>
+.ev{display:grid;gap:16px}
+.evc{display:grid;grid-template-columns:86px minmax(0,1fr);gap:18px;padding:18px}
+.dt{background:var(--soft);border-radius:10px;text-align:center;padding:10px 4px;align-self:start}.dt b{display:block;font-size:30px;line-height:1}.dt span{font-size:13px;color:var(--mute);text-transform:lowercase}.dt i{display:block;font-style:normal;font-size:12px;color:var(--mute);margin-top:4px}
+.evc h3{font-size:20px}.meta{color:var(--mute);font-size:14.5px;margin-top:4px}.evc p{margin:10px 0 0;white-space:pre-line}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chip{background:var(--nb);border-radius:99px;padding:3px 11px;font-size:13.5px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+@media(max-width:520px){.evc{grid-template-columns:1fr}.dt{display:flex;gap:8px;align-items:baseline;justify-content:center;padding:8px}.dt b{font-size:22px}.dt i{margin:0}}
+</style>
+<main>
+<section class="sec w" id="agenda"><h2>Agenda</h2><p class="lead">Les prochains rendez-vous entre voisins.</p><div class="ev" id="evs"><div class="card empty">Chargement…</div></div></section>
+
+<style>
+.news{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.nw{padding:18px;display:flex;flex-direction:column}.nw.pin{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.nw .k{font-size:13px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap}.nw h3{font-size:18px;margin:6px 0 0}.nw p{margin:8px 0 0;white-space:pre-line;flex:1}
+.nw .btn{margin-top:14px;align-self:flex-start}
+</style>
+<section class="sec w" id="actualites"><h2>Actualités et actions</h2><p class="lead">Annonces de l'association et ce que nous vous demandons de faire.</p><div class="news" id="news"><div class="card empty">Chargement…</div></div></section>
+
+<style>
+.two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.pane{padding:22px}.pane h3{font-size:20px}.pane p{margin:8px 0 0}
+.fld{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.fld input{flex:1 1 140px;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:16px system-ui,sans-serif;background:var(--card);color:var(--ink)}
+.res{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start;margin-top:18px}
+.qr{background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line);width:180px}.qr svg{display:block;width:100%;height:auto}
+dl.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:14.5px}dl.kv dt{color:var(--mute)}dl.kv dd{margin:0;overflow-wrap:anywhere}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:520px){.res{grid-template-columns:1fr}.qr{width:200px}}
+</style>
+<section class="sec w"><div class="two">
+ <div class="card pane" id="cotisation"><h3>Ma cotisation</h3><p id="cotTxt" class="mute">Chargement…</p><div id="cotForm"></div><div id="cotRes"></div></div>
+ <div class="card pane" id="adherer"><h3>Adhérer à l'association</h3><p class="mute">Vous habitez le quartier et souhaitez nous rejoindre ? Remplissez le formulaire : votre demande est examinée par les coordinateurs avant d'être enregistrée.</p><div id="adh"></div></div>
+</div></section>
+
+<style>
+footer{margin-top:48px;border-top:1px solid var(--line);background:var(--card)}footer .w{padding-top:28px;padding-bottom:36px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));font-size:14.5px}
+footer h3{font-size:15px;margin-bottom:6px}footer p{margin:0;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(640px,96vw);max-height:92vh;background:var(--card);color:var(--ink)}dialog::backdrop{background:#0b0f0d80}
+dialog .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}dialog .hd h3{flex:1;font-size:17px}
+dialog .bd{padding:16px 18px;overflow:auto}
+.items{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}.it{border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}.it .qr{width:100%;max-width:170px;margin:auto}.it b{display:block;margin-top:8px}
+</style>
+</main>
+<footer><div class="w">
+ <div><h3>Notre charte</h3><p>Promouvoir le vivre-ensemble autour de trois axes : convivialité, solidarité, sécurité. L'association n'est ni un relais de revendications personnelles, ni un gestionnaire de conflits, ni un contre-poids politique, ni un service de sécurité.</p></div>
+ <div><h3>Restez informés</h3><p id="contact">Chaîne WhatsApp à sens unique et anonyme, page Facebook et e-mail.</p></div>
+ <div><h3>Vos données</h3><p>Cette page publique ne contient aucune donnée personnelle. Les inscriptions et adhésions sont traitées par les coordinateurs de l'association.</p></div>
+</div></footer>
+<dialog id="dlg"><div class="hd"><h3 id="dT"></h3><button class="btn" id="dX" aria-label="Fermer">Fermer</button></div><div class="bd" id="dB"></div></dialog>
+
+<script src="js/qrcode.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=(n,l)=>String(n).padStart(l,'0');
+const eur=n=>(Number(n)||0).toLocaleString('fr-BE',{style:'currency',currency:'EUR'});
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1,2)+'-'+pad(d.getDate(),2)};
+const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'],JOURS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const dparts=s=>{const[y,m,d]=String(s).split('-').map(Number);const dt=new Date(y,m-1,d);return {d,m:MOIS[m-1],y,j:JOURS[dt.getDay()]}};
+const fmtD=s=>{const p=dparts(s);return `${p.j} ${p.d} ${p.m.replace('.','')} ${p.y}`};
+const https=u=>/^https:\/\//.test(u||'');
+const ibanFmt=i=>String(i||'').replace(/\s/g,'').toUpperCase().replace(/(.{4})/g,'$1 ').trim();
+function ogm(base){let c=Number(BigInt(base)%97n);if(c===0)c=97;const s=base+pad(c,2);return `+++${s.slice(0,3)}/${s.slice(3,7)}/${s.slice(7)}+++`}
+let D=null;
+const epc=(m,c)=>['BCD','002','1','SCT',D.asso.bic||'',(D.asso.beneficiaire||D.asso.nom).slice(0,70),D.asso.iban,m>0?'EUR'+Number(m).toFixed(2):'','','',String(c||'').slice(0,140)].join('\n');
+function qr(t){if(typeof qrcode!=='function')return '';qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];const q=qrcode(0,'M');q.addData(t,'Byte');q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}
+const dlg=$('#dlg');$('#dX').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+function modal(t,h){$('#dT').textContent=t;$('#dB').innerHTML=h;dlg.showModal()}
+const pafTxt=p=>!p||p.mode==='aucune'?'Gratuit':p.mode==='fixe'?`Participation aux frais : ${eur(p.montant)}`:p.mode==='personne'?`Participation aux frais : ${eur(p.adulte)} par adulte, ${eur(p.enfant)} par enfant`:'Participation libre';
+
+function render(){const A=D.asso;
+ $('#nom').textContent=A.nom;if(A.intro)$('#intro').textContent=A.intro;
+ $('#quick').innerHTML=[https(A.whatsapp)?`<a class="btn p" href="${esc(A.whatsapp)}" target="_blank" rel="noopener">Rejoindre la chaîne WhatsApp</a>`:'',https(A.facebook)?`<a class="btn" href="${esc(A.facebook)}" target="_blank" rel="noopener">Page Facebook</a>`:'',A.email?`<span class="btn" style="cursor:default">${esc(A.email)}</span>`:''].join('');
+ const E=(D.evenements||[]).filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));
+ $('#evs').innerHTML=E.length?E.map((e,k)=>{const p=dparts(e.date),reste=e.capacite?Math.max(0,e.capacite-(e.inscrits||0)):null;return `<article class="card evc"><div class="dt"><b>${p.d}</b><span>${p.m}</span><i>${p.j}</i></div><div><h3>${esc(e.titre)}</h3><div class="meta">${esc(fmtD(e.date))}${e.heure?' · '+esc(e.heure):''}${e.lieu?' · '+esc(e.lieu):''}</div>${e.description?`<p>${esc(e.description)}</p>`:''}
+ <div class="chips"><span class="chip">${esc(pafTxt(e.paf))}</span>${reste!==null?`<span class="chip">${reste?reste+' place(s) restante(s)':'Complet'}</span>`:''}</div>
+ <div class="acts">${https(e.inscription)&&reste!==0?`<a class="btn p" href="${esc(e.inscription)}" target="_blank" rel="noopener">Je m'inscris</a>`:''}${A.iban&&(e.articles||[]).length?`<button class="btn" data-sur="${k}">Payer sur place</button>`:''}</div>
+ ${e.paf&&e.paf.mode!=='aucune'&&https(e.inscription)?`<p class="small mute">Après votre inscription, vous recevez le montant et la communication à utiliser pour le virement.</p>`:''}</div></article>`}).join(''):`<div class="card empty">Aucun rendez-vous annoncé pour le moment. Suivez la chaîne WhatsApp pour être prévenu.</div>`;
+ document.querySelectorAll('[data-sur]').forEach(b=>b.onclick=()=>{const e=E[+b.dataset.sur];
+  modal('Payer sur place · '+e.titre,`<p class="small mute" style="margin-top:0">Ouvrez votre app bancaire, choisissez « Scanner un code QR », vérifiez le montant et confirmez. Montrez la confirmation au stand.</p><div class="items">${(e.articles||[]).map((a,i)=>`<div class="it"><div class="qr">${qr(epc(a.prix,ogm('8'+pad(e.num,3)+pad(900000+i,6))))}</div><b>${esc(a.nom)}</b><span class="num">${esc(eur(a.prix))}</span></div>`).join('')}<div class="it"><div class="qr">${qr(epc(0,ogm('8'+pad(e.num,3)+'000000')))}</div><b>Montant libre</b><span class="mute">à saisir</span></div></div>`)});
+ const N=(D.actualites||[]);
+ $('#news').innerHTML=N.length?N.map(a=>`<article class="card nw ${a.epingle?'pin':''}"><div class="k"><span>${esc(fmtD(a.date))}</span>${a.axe?`<span>· ${esc(a.axe)}</span>`:''}${a.epingle?'<span>· à la une</span>':''}</div><h3>${esc(a.titre)}</h3>${a.texte?`<p>${esc(a.texte)}</p>`:''}${https(a.lien)?`<a class="btn p" href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.bouton||'En savoir plus')}</a>`:''}</article>`).join(''):`<div class="card empty">Pas d'actualité pour le moment.</div>`;
+ if(A.cotisEnLigne!==false&&A.iban){$('#cotTxt').innerHTML=`La participation ${esc(A.annee)} est de <b>${esc(eur(A.cotisation))}</b> par ménage. Elle finance les autocollants, la location de salle et nos événements. Indiquez votre numéro de foyer (reçu dans l'e-mail de bienvenue) pour obtenir votre QR de paiement.`;
+  $('#cotForm').innerHTML=`<form class="fld" id="cf"><input id="fn" inputmode="numeric" pattern="[0-9]*" placeholder="N° de foyer, ex. 42" aria-label="Numéro de foyer" autocomplete="off"><button class="btn p">Afficher mon QR</button></form><p class="small" id="ferr" style="color:#b42318;margin:6px 0 0" hidden>Indiquez un numéro de foyer valide.</p>`;
+  $('#cf').onsubmit=ev=>{ev.preventDefault();const n=parseInt($('#fn').value,10);if(!(n>0&&n<1e6)){$('#ferr').hidden=false;return}$('#ferr').hidden=true;const c=ogm(String(A.annee)+pad(n,6));
+   $('#cotRes').innerHTML=`<div class="res"><div class="qr">${qr(epc(A.cotisation,c))}</div><dl class="kv"><dt>Montant</dt><dd class="num"><b>${esc(eur(A.cotisation))}</b></dd><dt>Bénéficiaire</dt><dd>${esc(A.beneficiaire)}</dd><dt>IBAN</dt><dd class="num">${esc(ibanFmt(A.iban))}</dd><dt>Communication</dt><dd class="num"><b>${esc(c)}</b></dd></dl></div><p class="small mute">Scannez le QR avec votre app bancaire, ou recopiez l'IBAN et la communication. Le paiement est enregistré automatiquement.</p>`};
+  $('#fn').oninput=()=>{$('#ferr').hidden=true}}
+ else $('#cotTxt').textContent=`La participation ${A.annee} est de ${eur(A.cotisation)} par ménage. Les informations de paiement vous sont envoyées par les coordinateurs.`;
+ $('#adh').innerHTML=https(A.adhesion)?`<div class="res"><div class="qr">${qr(A.adhesion)}</div><div><a class="btn p" href="${esc(A.adhesion)}" target="_blank" rel="noopener">Remplir le formulaire d'adhésion</a><p class="small mute">Ou scannez le QR avec votre téléphone.</p></div></div>`:`<p class="small mute">Le formulaire d'adhésion sera bientôt disponible. En attendant, écrivez à ${esc(A.email||'l’association')}.</p>`;
+ $('#contact').innerHTML=[https(A.whatsapp)?`<a href="${esc(A.whatsapp)}" target="_blank" rel="noopener">Chaîne WhatsApp</a> (à sens unique, votre numéro reste invisible)`:'Chaîne WhatsApp : lien envoyé par e-mail',https(A.facebook)?`<a href="${esc(A.facebook)}" target="_blank" rel="noopener">Page Facebook</a>`:'',A.email?`E-mail : ${esc(A.email)}`:''].filter(Boolean).join('<br>')}
+fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{D=d;render()}).catch(()=>{$('#evs').innerHTML=$('#news').innerHTML='<div class="card empty">Le contenu n’a pas pu être chargé. Réessayez dans un instant.</div>';$('#cotTxt').textContent='Informations indisponibles pour le moment.'});
+}
+</script>
+</body>
+</html>
