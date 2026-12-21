@@ -5,7 +5,7 @@
   "iban": "BE77068961678942",
   "bic": "GKCCBEBB",
   "email": "hello@associationlesparcs.be",
-  "annee": 2026,
+  "annee": 2027,
   "cotisation": 10,
   "cotisEnLigne": true,
   "intro": "",
@@ -15,5 +15,5 @@
  },
  "evenements": [],
  "actualites": [],
- "maj": "2026-12-20T15:47:18.566Z"
+ "maj": "2026-12-21T09:49:37.418Z"
 }
