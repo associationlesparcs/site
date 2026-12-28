@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Mes voisins – Association des habitants des Parcs</title>
+<link rel="stylesheet" href="../gestion/fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f7,#0e1012);--card:light-dark(#fff,#16181b);--ink:light-dark(#111827,#e6e8eb);--mute:light-dark(#6b7280,#9aa1ab);--line:light-dark(#e5e7eb,#262a2f);--hov:light-dark(#f0f1f3,#1d2024);--pri:light-dark(#12261b,#d9ece0);--on:light-dark(#fff,#0e1a13);--acc:light-dark(#1f6f43,#7fcf9f);--ok:light-dark(#15803d,#6ee7a0);--okb:light-dark(#e8f5ec,#142a1d);--wa:light-dark(#a16207,#f2c96b);--wab:light-dark(#fdf4dc,#2e2611);--no:light-dark(#b42318,#ff9b91);--nob:light-dark(#fdecea,#33191a)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 18px 60px}
+header{display:flex;gap:12px;align-items:center;margin-bottom:22px}
+.mono{width:40px;height:40px;border-radius:10px;background:var(--pri);color:var(--on);display:grid;place-items:center;font-weight:700;letter-spacing:.5px;flex:none}
+header b{display:block;font-size:17px}header span{font-size:13px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+p{margin:0 0 12px}
+.mute{color:var(--mute)}.small{font-size:13px}
+label{display:block;margin-bottom:12px;font-weight:500}
+input[type=email],input[type=text],input:not([type]),textarea{display:block;width:100%;margin-top:5px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+textarea{min-height:160px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--hov)}.btn.p{background:var(--pri);color:var(--on);border-color:var(--pri)}.btn.p:hover{opacity:.92}
+.btn.w{width:100%}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.s{min-height:36px;padding:0 12px;font-size:13.5px;font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ck{display:flex;gap:10px;align-items:flex-start;font-weight:400;cursor:pointer}
+.ck input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--acc)}
+.list{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.list label{margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}.list label:last-child{border-bottom:0}
+.list label:hover{background:var(--hov)}
+.list .n{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{padding:12px 14px;border-radius:10px;background:var(--wab);color:var(--ink);font-size:13.5px;margin-bottom:12px}
+.okm{padding:12px 14px;border-radius:10px;background:var(--okb);font-size:14px;margin-bottom:12px}
+.err{padding:12px 14px;border-radius:10px;background:var(--nob);font-size:14px;margin-bottom:12px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600;background:var(--okb);color:var(--ok)}
+.pill.off{background:var(--hov);color:var(--mute)}
+footer{font-size:12.5px;color:var(--mute);text-align:center;margin-top:24px}footer a{color:inherit}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+ <header><div class="mono">AP</div><div><b>Mes voisins</b><span>Association des habitants des Parcs · Embourg</span></div></header>
+ <div id="app"><div class="card"><p class="mute" style="margin:0">Chargement…</p></div></div>
+ <footer>Une question ? <a href="mailto:hello@associationlesparcs.be">hello@associationlesparcs.be</a> · En cas d’urgence : 112 · Police : 101</footer>
+</main>
+<script src="../gestion/supabase.js"></script>
+<script src="../gestion/config.js"></script>
+<script>
+const CFG=window.LP_CONFIG||{},PAGE=location.origin+location.pathname;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=$('#app');
+let SB=null,moi=null,voisins=[],envoiOk=null;
+const MODELES={
+ absence:{s:'Absence du … au …',m:'Bonjour,\n\nJe serai absent(e) du … au …. Pourriez-vous jeter un œil à la maison de temps en temps ?\n\nVous pouvez me joindre au … (GSM).\n\nMerci beaucoup !'},
+ colis:{s:'Réception d’un colis',m:'Bonjour,\n\nJ’attends un colis le … et je ne serai pas là. Accepteriez-vous de le réceptionner pour moi ?\n\nMerci !'},
+ libre:{s:'',m:''}};
+
+if(!window.supabase||!CFG.url||!CFG.anonKey){app.innerHTML='<div class="card err">Page indisponible pour le moment. Réessayez plus tard.</div>'}
+else{SB=supabase.createClient(CFG.url,CFG.anonKey,{auth:{persistSession:true,detectSessionInUrl:true}});
+ SB.auth.getSession().then(({data})=>data.session?charger():login());
+ SB.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&s&&!moi)charger()})}
+
+/* ---- connexion par code e-mail ---- */
+function login(msg){
+ app.innerHTML=`<div class="card"><h2>Se connecter</h2>
+ <p>Cette page permet aux membres de l’association de prévenir directement leurs voisins de rue (absence, colis, petit service…). Utilisez l’adresse e-mail donnée lors de votre adhésion.</p>
+ <div id="la"><label>Votre adresse e-mail<input id="le" type="email" autocomplete="email" inputmode="email" placeholder="prenom@exemple.be"></label>
+ <button class="btn p w" id="lsend">Recevoir un code de connexion</button></div>
+ <div id="lb" hidden><p>Un e-mail vient d’être envoyé à <b id="lto"></b>. Cliquez sur le lien qu’il contient, ou recopiez ici le code :</p>
+ <label>Code reçu<input id="lc" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+ <button class="btn p w" id="lok">Se connecter</button><p class="small" style="margin-top:10px"><a href="#" id="lback">Changer d’adresse</a></p></div>
+ <p class="small mute" id="lm" role="status">${esc(msg||'Pas de mot de passe : un code vous est envoyé par e-mail. Pensez à regarder dans les indésirables.')}</p></div>`;
+ const send=async()=>{const e=$('#le').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){$('#lm').textContent='Adresse e-mail invalide.';return}
+  $('#lsend').disabled=true;$('#lm').textContent='Envoi…';
+  const {error}=await SB.auth.signInWithOtp({email:e,options:{emailRedirectTo:PAGE,shouldCreateUser:true}});$('#lsend').disabled=false;
+  if(error){$('#lm').textContent=/rate|limit|seconds/i.test(error.message)?'Trop de demandes : patientez une minute.':'Envoi impossible : '+error.message;return}
+  $('#la').hidden=true;$('#lb').hidden=false;$('#lto').textContent=e;$('#lm').textContent='Le lien et le code sont valables une heure.';setTimeout(()=>$('#lc').focus(),50)};
+ const ok=async()=>{const t=$('#lc').value.replace(/\s/g,'');if(!/^\d{6,10}$/.test(t)){$('#lm').textContent='Recopiez le code reçu par e-mail.';return}
+  $('#lm').textContent='Vérification…';const {data,error}=await SB.auth.verifyOtp({email:$('#lto').textContent,token:t,type:'email'});
+  if(error||!data?.session){$('#lm').textContent='Code incorrect ou expiré.';return}charger()};
+ $('#lsend').onclick=send;$('#lok').onclick=ok;$('#lback').onclick=e=>{e.preventDefault();$('#la').hidden=false;$('#lb').hidden=true};
+ $('#le').onkeydown=e=>{if(e.key==='Enter')send()};$('#lc').onkeydown=e=>{if(e.key==='Enter')ok()};
+ setTimeout(()=>$('#le')?.focus(),50)}
+
+async function deconnexion(){try{await SB.auth.signOut()}catch{}moi=null;login()}
+
+/* ---- données ---- */
+async function charger(){
+ if(/access_token|error_description/.test(location.hash))history.replaceState(null,'',location.pathname);
+ const {data:s}=await SB.auth.getSession();if(!s.session)return login();
+ const r=await SB.rpc('voisinage_moi');
+ if(r.error){app.innerHTML=`<div class="card err">Erreur de chargement : ${esc(r.error.message)}</div>`;return}
+ moi=r.data;moi&&(moi.email=s.session.user.email);
+ if(!moi){app.innerHTML=`<div class="card"><h2>Adresse non reconnue</h2><p>L’adresse <b>${esc(s.session.user.email)}</b> ne correspond à aucun foyer membre de l’association.</p><p>Connectez-vous avec l’adresse donnée lors de votre adhésion, ou écrivez à <a href="mailto:hello@associationlesparcs.be">hello@associationlesparcs.be</a> pour la mettre à jour.</p><button class="btn" id="out">Utiliser une autre adresse</button></div>`;$('#out').onclick=deconnexion;return}
+ voisins=[];if(moi.visible){const v=await SB.rpc('voisinage_rue');voisins=v.data||[]}
+ rendre()}
+
+async function visibilite(v){
+ if(!v&&!confirm('Ne plus apparaître dans la liste de votre rue ? Vos voisins ne pourront plus vous écrire via cette page, et vous ne pourrez plus leur écrire.'))return rendre();
+ const r=await SB.rpc('voisinage_visible',{v});if(r.error){alert('Modification impossible : '+r.error.message);return rendre()}
+ envoiOk=null;charger()}
+
+/* ---- affichage ---- */
+function rendre(){
+ const adr=[moi.rue,moi.numero].filter(Boolean).join(' ');
+ let h=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">${esc(moi.nom)}</h2><button class="btn s" id="out">Se déconnecter</button></div>
+ <p class="mute small" style="margin:0">${esc(adr||'Adresse non renseignée')} · connecté(e) avec ${esc(moi.email)}</p></div>
+ <div class="card"><h2>Apparaître dans la liste de ma rue ${moi.visible?'<span class="pill">oui</span>':'<span class="pill off">non</span>'}</h2>
+ <label class="ck"><input type="checkbox" id="vis" ${moi.visible?'checked':''}><span>J’accepte que les membres volontaires de ma rue voient mon <b>nom</b> et mon <b>numéro de maison</b>, et puissent m’écrire via cette page.</span></label>
+ <p class="small mute" style="margin:0">Votre adresse e-mail n’est jamais affichée. Elle n’est connue que du voisin à qui vous écrivez ou répondez. Vous pouvez décocher à tout moment. Pour écrire à vos voisins, il faut vous-même figurer dans la liste.</p></div>`;
+ if(moi.visible){
+  if(envoiOk)h+=`<div class="okm" role="status">${envoiOk}</div>`;
+  h+=`<div class="card"><h2>Prévenir mes voisins</h2>`;
+  if(!voisins.length)h+=`<p>Aucun autre foyer de ${esc(moi.rue||'votre rue')} n’a encore rejoint la liste.</p><p class="mute small" style="margin:0">Parlez-en à vos voisins : chacun s’inscrit lui-même sur cette page (adresse à partager : ${esc(PAGE)}).</p>`;
+  else h+=`<p class="small mute">1. Cochez les voisins à prévenir.</p>
+  <div class="row" style="margin-bottom:8px"><button class="btn s" id="tous">Tout cocher</button><button class="btn s" id="aucun">Tout décocher</button></div>
+  <div class="list">${voisins.map(v=>`<label class="ck"><input type="checkbox" class="vc" value="${esc(v.id)}"><span>${esc(v.nom)}</span><span class="n">${v.numero?'n° '+esc(v.numero):''}</span></label>`).join('')}</div>
+  <p class="small mute">2. Écrivez votre message.</p>
+  <div class="row" style="margin-bottom:10px"><span class="small mute">Modèle :</span><button class="btn s" data-m="absence">Je m’absente</button><button class="btn s" data-m="colis">Colis</button><button class="btn s" data-m="libre">Vide</button></div>
+  <label>Sujet<input id="su" type="text" maxlength="120"></label>
+  <label>Message<textarea id="me" maxlength="3000"></textarea></label>
+  <div class="note">Le message part de l’adresse de l’association, mais <b>« Répondre » vous écrit directement</b> : votre adresse e-mail est donc visible pour les voisins choisis. Pour une absence, ne prévenez que des voisins de confiance.</div>
+  <div id="er"></div>
+  <button class="btn p w" id="go">Envoyer</button>
+  <p class="small mute" style="margin:10px 0 0">5 envois maximum par 24 heures.</p>`;
+  h+=`</div>`}
+ app.innerHTML=h;
+ $('#out').onclick=deconnexion;$('#vis').onchange=e=>visibilite(e.target.checked);
+ if(moi.visible&&voisins.length){
+  $('#tous').onclick=()=>document.querySelectorAll('.vc').forEach(c=>c.checked=true);
+  $('#aucun').onclick=()=>document.querySelectorAll('.vc').forEach(c=>c.checked=false);
+  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=MODELES[b.dataset.m];if(($('#me').value.trim()||$('#su').value.trim())&&!confirm('Remplacer le texte déjà écrit ?'))return;$('#su').value=m.s;$('#me').value=m.m;$('#me').focus()});
+  $('#go').onclick=envoyer}}
+
+async function envoyer(){
+ const ids=[...document.querySelectorAll('.vc:checked')].map(c=>c.value),su=$('#su').value.trim(),me=$('#me').value.trim(),er=$('#er');
+ er.innerHTML='';const fail=t=>{er.innerHTML=`<div class="err" role="alert">${esc(t)}</div>`};
+ if(!ids.length)return fail('Cochez au moins un voisin.');
+ if(!su||!me)return fail('Indiquez un sujet et un message.');
+ if(/…/.test(su+me))return fail('Complétez les « … » du modèle avant d’envoyer.');
+ if(!confirm(`Envoyer ce message à ${ids.length} foyer(s) ? Ils verront votre adresse e-mail pour vous répondre.`))return;
+ $('#go').disabled=true;$('#go').textContent='Envoi…';
+ const {data,error}=await SB.functions.invoke('prevenir-voisins',{body:{ids,sujet:su,message:me}});
+ $('#go').disabled=false;$('#go').textContent='Envoyer';
+ if(error){let m='Envoi impossible. Réessayez plus tard.';try{const j=await error.context.json();if(j?.erreur)m=j.erreur}catch{}return fail(m)}
+ envoiOk=`Message envoyé à ${data.envoyes} foyer(s).`+(data.echecs?.length?` Échec pour : ${data.echecs.map(esc).join(', ')}.`:'')+` Leurs réponses arriveront directement dans votre boîte e-mail.`;
+ rendre();window.scrollTo({top:0,behavior:'smooth'})}
+</script>
+</body>
+</html>
