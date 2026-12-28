@@ -32,6 +32,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{
 .list{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
 .list label{margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}.list label:last-child{border-bottom:0}
 .list label:hover{background:var(--hov)}
+.grp{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;padding:0 12px}.grp summary{display:flex;justify-content:space-between;gap:8px;align-items:center;cursor:pointer;padding:12px 2px;font-weight:600;min-height:44px}.grp summary .n{font-weight:400}.grp .list{margin-bottom:12px}
 .list .n{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .note{padding:12px 14px;border-radius:10px;background:var(--wab);color:var(--ink);font-size:13.5px;margin-bottom:12px}
 .okm{padding:12px 14px;border-radius:10px;background:var(--okb);font-size:14px;margin-bottom:12px}
@@ -69,7 +70,7 @@ else{SB=supabase.createClient(CFG.url,CFG.anonKey,{auth:{persistSession:true,det
 /* ---- connexion par code e-mail ---- */
 function login(msg){
  app.innerHTML=`<div class="card"><h2>Se connecter</h2>
- <p>Cette page permet aux membres de l’association de prévenir directement leurs voisins de rue (absence, colis, petit service…). Utilisez l’adresse e-mail donnée lors de votre adhésion.</p>
+ <p>Cette page permet aux membres de l’association de prévenir directement leurs voisins du quartier (absence, colis, petit service…). Utilisez l’adresse e-mail donnée lors de votre adhésion.</p>
  <div id="la"><label>Votre adresse e-mail<input id="le" type="email" autocomplete="email" inputmode="email" placeholder="prenom@exemple.be"></label>
  <button class="btn p w" id="lsend">Recevoir un code de connexion</button></div>
  <div id="lb" hidden><p>Un e-mail vient d’être envoyé à <b id="lto"></b>. Cliquez sur le lien qu’il contient, ou recopiez ici le code :</p>
@@ -102,7 +103,7 @@ async function charger(){
  rendre()}
 
 async function visibilite(v){
- if(!v&&!confirm('Ne plus apparaître dans la liste de votre rue ? Vos voisins ne pourront plus vous écrire via cette page, et vous ne pourrez plus leur écrire.'))return rendre();
+ if(!v&&!confirm('Ne plus apparaître dans la liste des voisins ? Vos voisins ne pourront plus vous écrire via cette page, et vous ne pourrez plus leur écrire.'))return rendre();
  const r=await SB.rpc('voisinage_visible',{v});if(r.error){alert('Modification impossible : '+r.error.message);return rendre()}
  envoiOk=null;charger()}
 
@@ -111,16 +112,18 @@ function rendre(){
  const adr=[moi.rue,moi.numero].filter(Boolean).join(' ');
  let h=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">${esc(moi.nom)}</h2><button class="btn s" id="out">Se déconnecter</button></div>
  <p class="mute small" style="margin:0">${esc(adr||'Adresse non renseignée')} · connecté(e) avec ${esc(moi.email)}</p></div>
- <div class="card"><h2>Apparaître dans la liste de ma rue ${moi.visible?'<span class="pill">oui</span>':'<span class="pill off">non</span>'}</h2>
- <label class="ck"><input type="checkbox" id="vis" ${moi.visible?'checked':''}><span>J’accepte que les membres volontaires de ma rue voient mon <b>nom</b> et mon <b>numéro de maison</b>, et puissent m’écrire via cette page.</span></label>
+ <div class="card"><h2>Apparaître dans la liste des voisins ${moi.visible?'<span class="pill">oui</span>':'<span class="pill off">non</span>'}</h2>
+ <label class="ck"><input type="checkbox" id="vis" ${moi.visible?'checked':''}><span>J’accepte que les membres volontaires du quartier voient mon <b>nom</b>, ma <b>rue</b> et mon <b>numéro de maison</b>, et puissent m’écrire via cette page.</span></label>
  <p class="small mute" style="margin:0">Votre adresse e-mail n’est jamais affichée. Elle n’est connue que du voisin à qui vous écrivez ou répondez. Vous pouvez décocher à tout moment. Pour écrire à vos voisins, il faut vous-même figurer dans la liste.</p></div>`;
  if(moi.visible){
   if(envoiOk)h+=`<div class="okm" role="status">${envoiOk}</div>`;
   h+=`<div class="card"><h2>Prévenir mes voisins</h2>`;
-  if(!voisins.length)h+=`<p>Aucun autre foyer de ${esc(moi.rue||'votre rue')} n’a encore rejoint la liste.</p><p class="mute small" style="margin:0">Parlez-en à vos voisins : chacun s’inscrit lui-même sur cette page (adresse à partager : ${esc(PAGE)}).</p>`;
-  else h+=`<p class="small mute">1. Cochez les voisins à prévenir.</p>
-  <div class="row" style="margin-bottom:8px"><button class="btn s" id="tous">Tout cocher</button><button class="btn s" id="aucun">Tout décocher</button></div>
-  <div class="list">${voisins.map(v=>`<label class="ck"><input type="checkbox" class="vc" value="${esc(v.id)}"><span>${esc(v.nom)}</span><span class="n">${v.numero?'n° '+esc(v.numero):''}</span></label>`).join('')}</div>
+  if(!voisins.length)h+=`<p>Aucun autre foyer du quartier n’a encore rejoint la liste.</p><p class="mute small" style="margin:0">Parlez-en à vos voisins : chacun s’inscrit lui-même sur cette page (adresse à partager : ${esc(PAGE)}).</p>`;
+  else h+=`<p class="small mute">1. Cochez les voisins à prévenir (15 foyers maximum par envoi). Votre rue est en premier ; ouvrez les autres rues pour y choisir des voisins.</p>
+  ${groupes().map((g,i)=>`<details class="grp" ${i===0&&g.mien?'open':''}><summary><span>${esc(g.nom)}${g.mien?' <span class="pill">ma rue</span>':''}</span><span class="n">${g.l.length} foyer${g.l.length>1?'s':''}</span></summary>
+   <div class="list">${g.l.map(v=>`<label class="ck"><input type="checkbox" class="vc" value="${esc(v.id)}"><span>${esc(v.nom)}</span><span class="n">${v.numero?'n° '+esc(v.numero):''}</span></label>`).join('')}</div>
+   <div class="row" style="margin:-4px 0 12px"><button class="btn s" data-g="${i}">Cocher toute la rue</button></div></details>`).join('')}
+  <p class="small" id="cpt" aria-live="polite">0 foyer coché</p>
   <p class="small mute">2. Écrivez votre message.</p>
   <div class="row" style="margin-bottom:10px"><span class="small mute">Modèle :</span><button class="btn s" data-m="absence">Je m’absente</button><button class="btn s" data-m="colis">Colis</button><button class="btn s" data-m="libre">Vide</button></div>
   <label>Sujet<input id="su" type="text" maxlength="120"></label>
@@ -133,15 +136,20 @@ function rendre(){
  app.innerHTML=h;
  $('#out').onclick=deconnexion;$('#vis').onchange=e=>visibilite(e.target.checked);
  if(moi.visible&&voisins.length){
-  $('#tous').onclick=()=>document.querySelectorAll('.vc').forEach(c=>c.checked=true);
-  $('#aucun').onclick=()=>document.querySelectorAll('.vc').forEach(c=>c.checked=false);
+  const cpt=()=>{const n=document.querySelectorAll('.vc:checked').length;$('#cpt').textContent=`${n} foyer${n>1?'s':''} coché${n>1?'s':''}`+(n>15?' : 15 maximum, décochez-en quelques-uns.':'');$('#cpt').style.color=n>15?'var(--no)':''};
+  document.querySelectorAll('.vc').forEach(c=>c.onchange=cpt);
+  document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{b.closest('details').querySelectorAll('.vc').forEach(c=>c.checked=true);cpt()});
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=MODELES[b.dataset.m];if(($('#me').value.trim()||$('#su').value.trim())&&!confirm('Remplacer le texte déjà écrit ?'))return;$('#su').value=m.s;$('#me').value=m.m;$('#me').focus()});
   $('#go').onclick=envoyer}}
 
+function groupes(){const m=new Map();for(const v of voisins){const k=v.meme_rue?'\u0000':String(v.rue||'').toLowerCase().replace(/\s+/g,' ').trim();
+  if(!m.has(k))m.set(k,{nom:v.meme_rue?(moi.rue||v.rue):v.rue,mien:!!v.meme_rue,l:[]});m.get(k).l.push(v)}
+ return [...m.values()].map(g=>({...g,nom:String(g.nom||'').trim().replace(/^./,c=>c.toUpperCase())})).sort((a,b)=>(b.mien-a.mien)||a.nom.localeCompare(b.nom,'fr'))}
 async function envoyer(){
  const ids=[...document.querySelectorAll('.vc:checked')].map(c=>c.value),su=$('#su').value.trim(),me=$('#me').value.trim(),er=$('#er');
  er.innerHTML='';const fail=t=>{er.innerHTML=`<div class="err" role="alert">${esc(t)}</div>`};
  if(!ids.length)return fail('Cochez au moins un voisin.');
+ if(ids.length>15)return fail('15 foyers maximum par envoi : décochez-en quelques-uns.');
  if(!su||!me)return fail('Indiquez un sujet et un message.');
  if(/…/.test(su+me))return fail('Complétez les « … » du modèle avant d’envoyer.');
  if(!confirm(`Envoyer ce message à ${ids.length} foyer(s) ? Ils verront votre adresse e-mail pour vous répondre.`))return;
