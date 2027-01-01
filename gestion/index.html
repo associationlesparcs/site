@@ -186,8 +186,8 @@ const DEF={nom:'Association des habitants des Parcs',beneficiaire:'Association d
  catDep:['Autocollants','Location de salle','Achats événements','Assurance','Frais bancaires','Impression et fournitures','Autres dépenses'],
  regles:[{mot:'frais de gestion',cat:'Frais bancaires'},{mot:'redevance',cat:'Frais bancaires'}],
  liens:{whatsapp:'',facebook:'',form:''},formSheet:'',portail:{url:'',intro:'',inscForm:'',cotis:true}};
-const S={cfg:structuredClone(DEF),foyers:{},mouv:{},evts:{},insc:{},pubs:{},demandes:{},actus:{},sondages:{},factures:{},achats:{},commandes:{},materiel:{},fournisseurs:{},appels:{},absences:{},voisinage:{},etat:{},equipe:{},email:'',db:null,dl:null,mode:'loading',canEdit:true,role:'admin',noData:false};
-const COL={foyers:'foyers',mouv:'mouvements',evts:'evenements',insc:'inscriptions',pubs:'publications',demandes:'demandes',actus:'actualites',sondages:'sondages',factures:'factures',achats:'achats',commandes:'commandes',materiel:'materiel',fournisseurs:'fournisseurs',appels:'appels',absences:'absences',voisinage:'voisinage'};
+const S={cfg:structuredClone(DEF),foyers:{},mouv:{},evts:{},insc:{},pubs:{},demandes:{},actus:{},sondages:{},factures:{},achats:{},commandes:{},materiel:{},fournisseurs:{},appels:{},absences:{},voisinage:{},envois:{},votes:{},elog:{},etat:{},equipe:{},email:'',db:null,dl:null,mode:'loading',canEdit:true,role:'admin',noData:false};
+const COL={foyers:'foyers',mouv:'mouvements',evts:'evenements',insc:'inscriptions',pubs:'publications',demandes:'demandes',actus:'actualites',sondages:'sondages',factures:'factures',achats:'achats',commandes:'commandes',materiel:'materiel',fournisseurs:'fournisseurs',appels:'appels',absences:'absences',voisinage:'voisinage',envois:'envois',votes:'votes',elog:'envoi_log'};
 const UI={sent:new Set(),ex:YEAR,q:'',rue:'',cot:'',auto:'',contact:'',fsrc:'',fcat:'',fev:'',evt:'',seg:'tous',segRue:'',segEv:'',axe:'Convivialité',tpl:'',sujet:'',msg:''};
 let chain=Promise.resolve();
 function queue(fn){chain=chain.then(fn).catch(e=>{console.error(e);if(/denied|forbidden|permission|not_granted/i.test(e?.code||'')||(isG()&&e?.code==='invalid_argument')){toast(isG()?'Enregistrement refusé : action réservée aux administrateurs.':'Enregistrement refusé par le serveur.')}else if(e?.code==='invalid_argument'){S.canEdit=false;toast("Enregistrement refusé : accès en lecture seule.");render()}else if(e?.code==='quota_exceeded')toast("Capacité de la base atteinte : "+(e.message||''));else toast("Enregistrement impossible. Réessayez.")});return chain}
@@ -1203,6 +1203,110 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('
 document.addEventListener('input',e=>{const k=e.target.dataset?.ui;if(!k)return;UI[k]=e.target.value;if(k==='tpl'&&TPL[e.target.value]){UI.sujet=TPL[e.target.value].s;UI.msg=TPL[e.target.value].t}if(k==='msg'||k==='sujet'){clearTimeout(window._ct);window._ct=setTimeout(render,350);return}render()});
 addEventListener('hashchange',()=>{if(location.hash!=='#evenements')UI.evt='';if(location.hash!=='#achats')UI.camp='';if(location.hash!=='#appels')UI.ao='';$('#side').classList.remove('open');render();scrollTo(0,0)});
 
+/* ---------- communications par e-mail avec sondages (envoyées par l'outil) ---------- */
+/* Une communication = un objet, une introduction, plusieurs sujets ; chaque sujet peut porter
+   un sondage « ouvert ». L'outil envoie un e-mail par foyer depuis hello@ (fonction serveur
+   envoyer-communication) ; chaque choix est un lien personnel : un clic = un vote. */
+const envois=()=>L('envois').sort((a,b)=>String(b.cree||'').localeCompare(String(a.cree||'')));
+const eLog=id=>L('elog').filter(x=>x.envoi===id);
+const sondOuverts=()=>sondages().filter(s=>s.statut==='ouvert');
+const ENV_DEST=[['tous','Tous les membres actifs'],['np','Cotisation de l’exercice non payée'],['ok','Cotisation de l’exercice payée'],['rue','Une rue']];
+const envCibles=e=>{let F=actifs();const an=UI.ex;
+ if(e.dest==='np')F=F.filter(f=>!paye(f,an));else if(e.dest==='ok')F=F.filter(f=>paye(f,an));else if(e.dest==='rue')F=F.filter(f=>String(f.rue||'').trim().toLowerCase()===String(e.rue||'').trim().toLowerCase());
+ return F.filter(f=>!papier(f)&&f.consent?.email!==false)};
+const envStat=e=>{const Lg=eLog(e.id),ok=Lg.filter(x=>x.ok).length,ko=Lg.filter(x=>!x.ok).length;return {ok,ko,tot:envCibles(e).length}};
+
+/* votes : ceux du formulaire Tally (dans la fiche du sondage) + ceux des e-mails (collection votes, prioritaires) */
+sRes=function(s){const sid=s.id||Object.keys(S.sondages).find(k=>S.sondages[k]===s);const V={...(s.votes||{})};L('votes').forEach(v=>{if(v.sondage===sid&&Array.isArray(v.choix))V[v.num]=v.choix});
+ const n=(s.choix||[]).map(()=>0),T=Object.values(V);T.forEach(c=>(c||[]).forEach(i=>{if(n[i]!=null)n[i]++}));return{n,votants:T.length}};
+
+const _vCommBase=vComm;
+vComm=function(){const h=_vCommBase(),E=envois();
+ const bloc=card(`E-mails avec sondages <span class="n">${E.length}</span>`,`<div class="cb small" style="padding-bottom:0"><p style="margin:0 0 10px">Une communication sur plusieurs sujets, envoyée par l’outil depuis hello@ : un e-mail par foyer, et un sondage possible par sujet. Le membre répond <b>en un clic</b> dans l’e-mail ; le vote arrive directement dans le sondage (une voix par foyer).</p></div>`+
+  (E.length?`<table class="stack"><thead><tr><th>Date</th><th>Objet</th><th>Sujets</th><th>Sondages</th><th class="n">Envoyés</th><th>Statut</th></tr></thead><tbody>${E.map(e=>{const st=envStat(e),ns=(e.sections||[]).filter(x=>x.sondage).length;
+   return `<tr data-act="envview" data-id="${esc(e.id)}" tabindex="0"><td class="money">${esc(fmtD(String(e.envoye||e.cree||'').slice(0,10)))}</td><td><b style="font-weight:600">${esc(e.sujet||'(sans objet)')}</b></td><td class="money">${(e.sections||[]).length}</td><td class="money">${ns}</td><td class="n">${st.ok} / ${st.tot}${st.ko?` <span class="pill no">${st.ko} échec${st.ko>1?'s':''}</span>`:''}</td><td>${st.ok?(st.ok>=st.tot?'<span class="pill ok">Envoyé</span>':'<span class="pill wa">En partie</span>'):'<span class="pill">Brouillon</span>'}</td></tr>`}).join('')}</tbody></table>`:empty('Aucune communication. Cliquez sur « Nouvelle communication ».')),
+  `<button class="btn s p" data-act="envnew">${ico('plus')}Nouvelle communication</button>`);
+ const k=h.indexOf('<p class="note"');return k<0?h+bloc:h.slice(0,k)+bloc+h.slice(k)};
+
+/* ---- rédaction ---- */
+let ENV=null;
+const envVide=()=>({sujet:'',intro:'Bonjour {prenom},\n\n',sections:[{titre:'',texte:'',sondage:''}],signature:'Gaël et Réginald\nAssociation des habitants des Parcs',dest:'tous',rue:'',cree:new Date().toISOString()});
+function envLire(){if(!ENV||!$('#en_s'))return;ENV.sujet=$('#en_s').value;ENV.intro=$('#en_i').value;ENV.signature=$('#en_g').value;ENV.dest=$('#en_d').value;ENV.rue=$('#en_r')?.value||'';
+ ENV.sections=[...document.querySelectorAll('.en_sec')].map(b=>({titre:b.querySelector('.en_t').value,texte:b.querySelector('.en_x').value,sondage:b.querySelector('.en_q').value}))}
+function envForm(id){const e=ENV,verrou=!!eLog(id).filter(x=>x.ok).length,SO=sondOuverts(),ids=new Set(SO.map(s=>s.id));
+ const so=cur=>opts([['','Pas de sondage'],...SO.map(s=>[s.id,`S${s.num} – ${s.question}`]),...(cur&&!ids.has(cur)&&S.sondages[cur]?[[cur,`S${S.sondages[cur].num} – ${S.sondages[cur].question} (pas ouvert)`]]:[])],cur);
+ const n=envCibles(e).length;
+ modal(id&&S.envois[id]?'Communication':'Nouvelle communication',`${verrou?'<p class="note" style="margin:0 0 12px">Déjà envoyée à une partie des foyers : le contenu ne peut plus changer (les membres ont reçu cette version). Vous pouvez reprendre l’envoi pour les foyers restants.</p>':''}
+ <fieldset ${verrou?'disabled':''} style="border:0;padding:0;margin:0">
+ <label>Objet de l’e-mail<input id="en_s" value="${esc(e.sujet)}" maxlength="150" placeholder="Nouvelles du quartier – janvier"></label>
+ <label>Introduction<textarea id="en_i" style="min-height:90px">${esc(e.intro)}</textarea></label>
+ <p class="small mute" style="margin:-6px 0 12px">Variables : {prenom} (prénoms du foyer), {numero} (n° de foyer).</p>
+ ${e.sections.map((x,i)=>`<div class="en_sec" style="border:1px solid var(--line);border-radius:10px;padding:12px 12px 2px;margin-bottom:10px">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-weight:600">Sujet ${i+1}</b><span class="sp" style="flex:1"></span>${e.sections.length>1?`<button class="btn s g" data-act="ensecdel" data-i="${i}" aria-label="Retirer le sujet ${i+1}">${ico('trash')}</button>`:''}</div>
+  <label>Titre<input class="en_t" value="${esc(x.titre)}" placeholder="Barbecue de printemps"></label>
+  <label>Texte<textarea class="en_x" style="min-height:90px">${esc(x.texte)}</textarea></label>
+  <label>Sondage joint<select class="en_q">${so(x.sondage)}</select></label></div>`).join('')}
+ <button class="btn s" data-act="ensecadd" style="margin-bottom:14px">${ico('plus')}Ajouter un sujet</button>
+ ${SO.length?'':'<p class="small mute" style="margin:0 0 12px">Aucun sondage ouvert : créez-le dans Activités › Sondages et passez-le au statut « Ouvert » pour pouvoir le joindre.</p>'}
+ <label>Signature<textarea id="en_g" style="min-height:60px">${esc(e.signature)}</textarea></label>
+ <div class="f2"><label>Destinataires<select id="en_d">${opts(ENV_DEST,e.dest)}</select></label>${e.dest==='rue'?`<label>Rue<select id="en_r">${opts(ruesList(),e.rue)}</select></label>`:''}</div>
+ </fieldset>
+ <p class="small" id="en_n" style="margin:0">${n} foyer${n>1?'s':''} recevront l’e-mail (e-mail accepté, hors courrier papier). Exercice de référence : ${esc(UI.ex)}.</p>`,
+ `<button class="btn" data-act="close">Fermer</button>${verrou?'':`<button class="btn" data-act="ensave">Enregistrer le brouillon</button>`}<button class="btn" data-act="enprev">Aperçu</button><button class="btn" data-act="entest">M’envoyer un test</button><button class="btn p" data-act="ensend">${verrou?'Reprendre l’envoi':'Envoyer…'}</button>`,null,true);
+ $('#en_d')?.addEventListener('change',()=>{envLire();envForm(id)});
+ ACT.ensecadd=()=>{envLire();ENV.sections.push({titre:'',texte:'',sondage:''});envForm(id)};
+ ACT.ensecdel=d=>{envLire();ENV.sections.splice(+d.i,1);envForm(id)};
+ const enreg=async()=>{envLire();if(!verrou){ENV.id=id;put('envois',id,{...ENV});await chain}};
+ ACT.ensave=async()=>{await enreg();toast('Brouillon enregistré')};
+ ACT.enprev=()=>{envLire();envApercu(id)};
+ ACT.entest=async()=>{await enreg();if(!ENV.sujet.trim())return toast('Indiquez un objet.');
+  const to=S.email;toast('Envoi du test à '+to+'…');const r=await envAppel({envoi:id,test:to});if(r.ok)toast('Test envoyé à '+to+' : vérifiez votre boîte.');else toast(r.err)};
+ ACT.ensend=async()=>{await enreg();envEnvoyer(id)}}
+function envApercu(id){const e=ENV,f={personnes:[{prenom:'Marie'},{prenom:'Jean'}],num:42},v=t=>esc(String(t||'').replace(/\{prenom\}/g,'Marie et Jean').replace(/\{numero\}/g,'42')).replace(/\n/g,'<br>');
+ const secs=e.sections.filter(s=>s.titre||s.texte||s.sondage);
+ modal('Aperçu (exemple : foyer n° 42, Marie et Jean)',`<div style="border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--card)">
+  <p class="small mute" style="margin:0 0 10px">De : Association des habitants des Parcs &lt;hello@associationlesparcs.be&gt;<br>Objet : <b>${esc(e.sujet||'(sans objet)')}</b></p>
+  ${e.intro?`<p>${v(e.intro)}</p>`:''}
+  ${secs.map(s=>{const q=s.sondage&&S.sondages[s.sondage];return `<div style="border-top:1px solid var(--line);padding:12px 0">${s.titre?`<h3 style="margin:0 0 6px;font-size:16px">${v(s.titre)}</h3>`:''}${s.texte?`<p style="margin:0 0 10px">${v(s.texte)}</p>`:''}
+   ${q?`<div style="background:var(--hov);border-radius:10px;padding:12px"><b style="font-weight:600">${esc(q.question)}</b><p class="small mute" style="margin:2px 0 8px">${q.multiple?'Plusieurs réponses possibles':'Cliquez sur votre réponse'} — une voix par foyer${q.fin?', jusqu’au '+esc(fmtD(q.fin)):''}.</p>${(q.choix||[]).map(c=>`<span class="btn s p" style="margin:0 6px 6px 0;pointer-events:none">${esc(c)}</span>`).join('')}</div>`:''}</div>`}).join('')}
+  ${e.signature?`<p>${v(e.signature)}</p>`:''}
+  <p class="small mute" style="border-top:1px solid var(--line);padding-top:10px;margin:14px 0 0">Vous recevez cet e-mail en tant que membre de l’Association des habitants des Parcs. Pour ne plus recevoir nos e-mails, répondez simplement « désinscription ».</p></div>`,
+ `<button class="btn p" data-act="enback">Revenir à la rédaction</button>`,null,true);
+ ACT.enback=()=>envForm(id)}
+
+async function envAppel(body){try{const {data,error}=await SB.functions.invoke('envoyer-communication',{body});
+  if(error){let m='Erreur ('+(error.message||'envoi')+')';try{const j=await error.context.json();if(j?.erreur)m=j.erreur}catch{}return {ok:false,err:m}}return {ok:true,data}}
+ catch(x){return {ok:false,err:'Connexion impossible : '+(x?.message||x)}}}
+async function envLogs(id){const {data}=await SB.from('docs').select('id,data').eq('col','envoi_log').like('id',id+':%');(data||[]).forEach(r=>{S.elog[r.id]=r.data})}
+
+async function envEnvoyer(id){const e=S.envois[id];if(!e)return;
+ if(!String(e.sujet||'').trim())return toast('Indiquez un objet.');
+ if(!(e.sections||[]).some(s=>s.titre||s.texte))return toast('Écrivez au moins un sujet.');
+ const bad=(e.sections||[]).filter(s=>s.sondage&&S.sondages[s.sondage]?.statut!=='ouvert');
+ if(bad.length)return toast('Un sondage joint n’est pas « Ouvert » : ouvrez-le ou retirez-le.');
+ await envLogs(id);const faits=new Set(eLog(id).filter(x=>x.ok).map(x=>x.foyer));
+ let R=envCibles(e).filter(f=>!faits.has(f.id));
+ if(!R.length)return toast('Tous les foyers ont déjà reçu cette communication.');
+ const MAX=150,plus=R.length>MAX;if(plus)R=R.slice(0,MAX);
+ if(!await ask(`Envoyer cette communication à ${R.length} foyer(s) depuis hello@ ?${plus?' (Limite de 150 par passage : relancez dans une heure pour les suivants.)':''} Chaque foyer reçoit un e-mail à toutes ses adresses.`))return envForm(id);
+ modal('Envoi en cours',`<p id="en_p" style="margin:0 0 8px">Préparation…</p><div class="bar" style="height:10px"><i id="en_b" style="width:0%"></i></div><p class="small mute" style="margin:10px 0 0">Gardez cette fenêtre ouverte jusqu’à la fin. Si elle se ferme, rouvrez la communication et cliquez sur « Reprendre l’envoi » : les foyers déjà servis ne recevront pas de doublon.</p>`,'<span class="mute small">Envoi…</span>');
+ let ok=0,ko=0,err='';const P=10;
+ for(let i=0;i<R.length;i+=P){const lot=R.slice(i,i+P).map(f=>f.id),r=await envAppel({envoi:id,foyers:lot});
+  if(!r.ok){err=r.err;break}(r.data.resultats||[]).forEach(x=>x.ok?ok++:ko++);
+  const p=$('#en_p'),b=$('#en_b');if(p)p.textContent=`${Math.min(i+P,R.length)} / ${R.length} foyers traités · ${ok} envoyé(s)${ko?` · ${ko} échec(s)`:''}`;if(b)b.style.width=Math.round(Math.min(i+P,R.length)/R.length*100)+'%'}
+ await envLogs(id);const x={...S.envois[id]};if(ok&&!x.envoye){x.envoye=new Date().toISOString();x.par=S.email;put('envois',id,x);await chain}
+ closeModal();render();toast(err?`Envoi interrompu : ${err} (${ok} envoyé(s)). Reprenez l’envoi plus tard.`:`${ok} e-mail(s) envoyé(s)${ko?`, ${ko} échec(s) : voir le détail`:''}.`);envView(id)}
+
+function envView(id){const e=S.envois[id];if(!e)return;const st=envStat(e),Lg=eLog(id),ko=Lg.filter(x=>!x.ok);
+ const sds=(e.sections||[]).filter(s=>s.sondage&&S.sondages[s.sondage]).map(s=>({...S.sondages[s.sondage],id:s.sondage}));
+ modal(e.sujet||'Communication',`<div class="kpis" style="margin-bottom:12px">${kpi(`${st.ok} / ${st.tot}`,'Foyers servis')}${kpi(ko.length,'Échecs')}${kpi((e.sections||[]).length,'Sujets')}${kpi(sds.length,'Sondages')}</div>
+ ${e.envoye?`<p class="small mute">Premier envoi le ${esc(fmtD(String(e.envoye).slice(0,10)))}${e.par?' par '+esc(e.par):''}.</p>`:'<p class="small mute">Pas encore envoyée.</p>'}
+ ${sds.map(s=>{const r=sRes(s),em=L('votes').filter(v=>v.sondage===s.id).length;return `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px"><b style="font-weight:600">S${s.num} – ${esc(s.question)}</b> ${SST[s.statut]||''}<p class="small mute" style="margin:2px 0 8px">${r.votants} foyer(s) ont répondu, dont ${em} par e-mail.</p>${sBars(s,r.n,r.votants,'foyer(s)')}<button class="btn s" data-act="vsond" data-id="${esc(s.id)}" style="margin-top:8px">Ouvrir le sondage</button></div>`}).join('')}
+ ${ko.length?`<p style="margin:12px 0 6px;font-weight:600">Échecs</p><ul class="list small">${ko.map(x=>{const f=S.foyers[x.foyer];return `<li>${esc(f?fNom(f):'Foyer '+(x.num??''))} : ${esc(x.err||'erreur')}</li>`}).join('')}</ul>`:''}`,
+ `<button class="btn" data-act="close">Fermer</button>${st.ok?'':`<button class="btn g" data-act="endel">${ico('trash')}Supprimer</button>`}<button class="btn p" data-act="enedit">${st.ok?(st.ok<st.tot?'Voir / reprendre l’envoi':'Voir le contenu'):'Modifier / envoyer'}</button>`,null,true);
+ ACT.enedit=()=>{ENV=structuredClone(S.envois[id]);if(!ENV.sections?.length)ENV.sections=[{titre:'',texte:'',sondage:''}];envForm(id)};
+ ACT.endel=async()=>{if(await ask('Supprimer ce brouillon ?')){drop('envois',id);closeModal();render()}}}
+Object.assign(ACT,{envnew:()=>{ENV=envVide();envForm(uid())},envview:d=>{envLogs(d.id).then(()=>envView(d.id));envView(d.id)}});
 /* ---------- connexion et données (Supabase) ---------- */
 const CFG=window.LP_CONFIG||{};
 let SB=null,wseq=0;
