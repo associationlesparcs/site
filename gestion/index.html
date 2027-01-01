@@ -1251,6 +1251,7 @@ function envForm(id){const e=ENV,verrou=!!eLog(id).filter(x=>x.ok).length,SO=son
  <label>Signature<textarea id="en_g" style="min-height:60px">${esc(e.signature)}</textarea></label>
  <div class="f2"><label>Destinataires<select id="en_d">${opts(ENV_DEST,e.dest)}</select></label>${e.dest==='rue'?`<label>Rue<select id="en_r">${opts(ruesList(),e.rue)}</select></label>`:''}</div>
  </fieldset>
+ <label style="margin-top:4px">Adresse pour l’e-mail de test<input id="en_ta" type="email" value="${esc(UI.envTest||S.email||'')}"></label>
  <p class="small" id="en_n" style="margin:0">${n} foyer${n>1?'s':''} recevront l’e-mail (e-mail accepté, hors courrier papier). Exercice de référence : ${esc(UI.ex)}.</p>`,
  `<button class="btn" data-act="close">Fermer</button>${verrou?'':`<button class="btn" data-act="ensave">Enregistrer le brouillon</button>`}<button class="btn" data-act="enprev">Aperçu</button><button class="btn" data-act="entest">M’envoyer un test</button><button class="btn p" data-act="ensend">${verrou?'Reprendre l’envoi':'Envoyer…'}</button>`,null,true);
  $('#en_d')?.addEventListener('change',()=>{envLire();envForm(id)});
@@ -1260,7 +1261,7 @@ function envForm(id){const e=ENV,verrou=!!eLog(id).filter(x=>x.ok).length,SO=son
  ACT.ensave=async()=>{await enreg();toast('Brouillon enregistré')};
  ACT.enprev=()=>{envLire();envApercu(id)};
  ACT.entest=async()=>{await enreg();if(!ENV.sujet.trim())return toast('Indiquez un objet.');
-  const to=S.email;toast('Envoi du test à '+to+'…');const r=await envAppel({envoi:id,test:to});if(r.ok)toast('Test envoyé à '+to+' : vérifiez votre boîte.');else toast(r.err)};
+  const to=($('#en_ta')?.value||'').trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to))return toast('Adresse de test invalide.');UI.envTest=to;toast('Envoi du test à '+to+'…');const r=await envAppel({envoi:id,test:to});if(r.ok)toast('Test envoyé à '+to+' : vérifiez votre boîte.');else toast(r.err)};
  ACT.ensend=async()=>{await enreg();envEnvoyer(id)}}
 function envApercu(id){const e=ENV,f={personnes:[{prenom:'Marie'},{prenom:'Jean'}],num:42},v=t=>esc(String(t||'').replace(/\{prenom\}/g,'Marie et Jean').replace(/\{numero\}/g,'42')).replace(/\n/g,'<br>');
  const secs=e.sections.filter(s=>s.titre||s.texte||s.sondage);
