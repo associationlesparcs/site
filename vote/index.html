@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Sondage – Association des habitants des Parcs</title>
+<link rel="stylesheet" href="../gestion/fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f7,#0e1012);--card:light-dark(#fff,#16181b);--ink:light-dark(#111827,#e6e8eb);--mute:light-dark(#6b7280,#9aa1ab);--line:light-dark(#e5e7eb,#262a2f);--hov:light-dark(#f0f1f3,#1d2024);--pri:light-dark(#12261b,#d9ece0);--on:light-dark(#fff,#0e1a13);--acc:light-dark(#1f6f43,#7fcf9f);--okb:light-dark(#e8f5ec,#142a1d);--ok:light-dark(#15803d,#6ee7a0);--wab:light-dark(#fdf4dc,#2e2611);--nob:light-dark(#fdecea,#33191a)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+header{display:flex;gap:12px;align-items:center;margin-bottom:22px}
+.mono{width:40px;height:40px;border-radius:10px;background:var(--pri);color:var(--on);display:grid;place-items:center;font-weight:700;flex:none}
+header b{display:block;font-size:17px}header span{font-size:13px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+h1{font-size:19px;margin:0 0 6px;line-height:1.35}
+p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:13px}
+.ch{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:0 0 8px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ch:hover{background:var(--hov)}.ch[aria-pressed=true]{border-color:var(--acc);background:var(--okb);font-weight:600}
+.ch .m{width:20px;height:20px;border:2px solid var(--mute);border-radius:50%;flex:none;display:grid;place-items:center}
+.multi .ch .m{border-radius:5px}
+.ch[aria-pressed=true] .m{border-color:var(--acc);background:var(--acc)}
+.ch[aria-pressed=true] .m::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--card)}
+.multi .ch[aria-pressed=true] .m::after{border-radius:2px}
+.ch:disabled{cursor:default;opacity:.75}
+.ok{padding:12px 14px;border-radius:10px;background:var(--okb);margin-bottom:14px}
+.err{padding:12px 14px;border-radius:10px;background:var(--nob);margin-bottom:14px}
+.note{padding:12px 14px;border-radius:10px;background:var(--wab);margin-bottom:14px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+footer{font-size:12.5px;color:var(--mute);text-align:center;margin-top:24px}footer a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+ <header><div class="mono">AP</div><div><b>Sondage</b><span>Association des habitants des Parcs · Embourg</span></div></header>
+ <div id="app"><div class="card"><p class="mute" style="margin:0">Enregistrement de votre réponse…</p></div></div>
+ <footer><a href="https://associationlesparcs.be">associationlesparcs.be</a> · <a href="mailto:hello@associationlesparcs.be">hello@associationlesparcs.be</a></footer>
+</main>
+<script src="../gestion/supabase.js"></script>
+<script src="../gestion/config.js"></script>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?`${+m[3]}/${+m[2]}/${m[1]}`:''};
+const P=new URLSearchParams(location.search),T=P.get('t')||'',C=P.has('c')?parseInt(P.get('c'),10):null;
+const ERR={clos:'Ce sondage est terminé : les réponses ne sont plus acceptées.',lien_inconnu:'Ce lien de vote n’est pas reconnu. Utilisez le lien reçu par e-mail.',choix_invalide:'Ce choix n’existe pas.',un_seul:'Une seule réponse possible.',aucun_choix:'Choisissez au moins une réponse.'};
+let info=null,msg='';
+// on retire le choix de l'adresse : recharger la page ne revote pas
+if(C!==null)history.replaceState(null,'',location.pathname+'?t='+encodeURIComponent(T));
+
+function carte(h){app.innerHTML=`<div class="card">${h}</div>`}
+if(T==='TEST'){carte(`<h1>E-mail de test</h1><p>Ce lien vient d’un e-mail de test : votre clic n’a <b>pas</b> été enregistré.</p><p class="mute small" style="margin:0">Dans le vrai envoi, chaque foyer reçoit ses propres liens, et un clic enregistre son vote.</p>`)}
+else if(!window.supabase||!window.LP_CONFIG||!T){carte(`<div class="err" style="margin:0">Lien incomplet ou page indisponible. Utilisez le lien reçu par e-mail.</div>`)}
+else{
+ const SB=supabase.createClient(LP_CONFIG.url,LP_CONFIG.anonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const erreur=e=>{const k=Object.keys(ERR).find(k=>String(e?.message||'').includes(k));return k?ERR[k]:'Enregistrement impossible pour le moment. Réessayez plus tard.'};
+ const voter=async choix=>{const {data,error}=await SB.rpc('vote_enregistrer',{p_jeton:T,p_choix:choix});if(error){msg=`<div class="err">${esc(erreur(error))}</div>`;return false}info=data;msg=`<div class="ok" role="status"><b>Merci, votre réponse est enregistrée.</b> Vous pouvez encore la changer ci-dessous${info.fin?` jusqu’au ${esc(fmt(info.fin))}`:''}.</div>`;return true};
+ (async()=>{
+  const r=await SB.rpc('vote_info',{p_jeton:T});
+  if(r.error||!r.data){carte(`<div class="err" style="margin:0">${esc(r.error?erreur(r.error):ERR.lien_inconnu)}</div>`);return}
+  info=r.data;
+  if(C!==null&&info.ouvert){const c=info.multiple?[...new Set([...(info.mes_choix||[]),C])]:[C];await voter(c)}
+  else if(!info.ouvert)msg=`<div class="note">${ERR.clos}</div>`;
+  rendre()})();
+
+ function rendre(){const sel=new Set(info.mes_choix||[]),ferme=!info.ouvert;
+  app.innerHTML=`<div class="card ${info.multiple?'multi':''}">${msg}<h1>${esc(info.question)}</h1>
+  <p class="mute small">${info.multiple?'Plusieurs réponses possibles : cliquez pour cocher ou décocher.':'Une seule réponse : cliquez pour choisir ou changer.'} Une voix par foyer.</p>
+  ${(info.choix||[]).map((c,i)=>`<button class="ch" data-i="${i}" aria-pressed="${sel.has(i)}" ${ferme?'disabled':''}><span class="m" aria-hidden="true"></span><span>${esc(c)}</span></button>`).join('')}
+  ${!sel.size&&!ferme?'<p class="small mute" style="margin:8px 0 0">Aucune réponse enregistrée pour votre foyer.</p>':''}</div>`;
+  if(ferme)return;
+  app.querySelectorAll('.ch').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i;let c;
+   if(info.multiple){const s=new Set(info.mes_choix||[]);s.has(i)?s.delete(i):s.add(i);c=[...s];if(!c.length){msg=`<div class="err">${ERR.aucun_choix}</div>`;rendre();return}}else c=[i];
+   app.querySelectorAll('.ch').forEach(x=>x.disabled=true);await voter(c);rendre()})}
+}
+</script>
+</body>
+</html>
