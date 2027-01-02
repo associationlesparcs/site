@@ -18,6 +18,7 @@ header b{display:block;font-size:17px}header span{font-size:13px;color:var(--mut
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
 h1{font-size:19px;margin:0 0 6px;line-height:1.35}
 p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:13px}
+.in{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}.in:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .ch{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin:0 0 8px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .ch:hover{background:var(--hov)}.ch[aria-pressed=true]{border-color:var(--acc);background:var(--okb);font-weight:600}
 .ch .m{width:20px;height:20px;border:2px solid var(--mute);border-radius:50%;flex:none;display:grid;place-items:center}
@@ -45,36 +46,57 @@ footer{font-size:12.5px;color:var(--mute);text-align:center;margin-top:24px}foot
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?`${+m[3]}/${+m[2]}/${m[1]}`:''};
-const P=new URLSearchParams(location.search),T=P.get('t')||'',C=P.has('c')?parseInt(P.get('c'),10):null;
-const ERR={clos:'Ce sondage est terminé : les réponses ne sont plus acceptées.',lien_inconnu:'Ce lien de vote n’est pas reconnu. Utilisez le lien reçu par e-mail.',choix_invalide:'Ce choix n’existe pas.',un_seul:'Une seule réponse possible.',aucun_choix:'Choisissez au moins une réponse.'};
-let info=null,msg='';
+const P=new URLSearchParams(location.search),T=P.get('t')||'',QID=P.get('q')||'',C=P.has('c')?parseInt(P.get('c'),10):null;
+const ERR={clos:'Ce sondage est terminé : les réponses ne sont plus acceptées.',lien_inconnu:'Ce lien n’est pas reconnu. Utilisez le lien reçu par e-mail.',choix_invalide:'Ce choix n’existe pas.',un_seul:'Une seule réponse possible à cette question.',aucun_choix:'Répondez au moins à une question.',nombre_invalide:'Indiquez un nombre positif (0 si aucun).'};
+const CHOIX=q=>['unique','multiple'].includes(q.type||'unique');
+let info=null,msg='',R={};
 // on retire le choix de l'adresse : recharger la page ne revote pas
 if(C!==null)history.replaceState(null,'',location.pathname+'?t='+encodeURIComponent(T));
-
 function carte(h){app.innerHTML=`<div class="card">${h}</div>`}
-if(T==='TEST'){carte(`<h1>E-mail de test</h1><p>Ce lien vient d’un e-mail de test : votre clic n’a <b>pas</b> été enregistré.</p><p class="mute small" style="margin:0">Dans le vrai envoi, chaque foyer reçoit ses propres liens, et un clic enregistre son vote.</p>`)}
+if(T==='TEST'){carte(`<h1>E-mail de test</h1><p>Ce lien vient d’un e-mail de test : votre clic n’a <b>pas</b> été enregistré.</p><p class="mute small" style="margin:0">Dans le vrai envoi, chaque foyer reçoit ses propres liens : un clic enregistre sa réponse, puis une page permet de répondre aux autres questions.</p>`)}
 else if(!window.supabase||!window.LP_CONFIG||!T){carte(`<div class="err" style="margin:0">Lien incomplet ou page indisponible. Utilisez le lien reçu par e-mail.</div>`)}
 else{
  const SB=supabase.createClient(LP_CONFIG.url,LP_CONFIG.anonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  const erreur=e=>{const k=Object.keys(ERR).find(k=>String(e?.message||'').includes(k));return k?ERR[k]:'Enregistrement impossible pour le moment. Réessayez plus tard.'};
- const voter=async choix=>{const {data,error}=await SB.rpc('vote_enregistrer',{p_jeton:T,p_choix:choix});if(error){msg=`<div class="err">${esc(erreur(error))}</div>`;return false}info=data;msg=`<div class="ok" role="status"><b>Merci, votre réponse est enregistrée.</b> Vous pouvez encore la changer ci-dessous${info.fin?` jusqu’au ${esc(fmt(info.fin))}`:''}.</div>`;return true};
+ const merci=()=>`<div class="ok" role="status"><b>Merci, ${Q().length>1?'vos réponses sont enregistrées':'votre réponse est enregistrée'}.</b> Vous pouvez encore ${Q().length>1?'les':'la'} modifier ci-dessous${info.fin?` jusqu’au ${esc(fmt(info.fin))}`:''}.</div>`;
+ const Q=()=>info.questions||[];
+ const simple=()=>Q().length===1&&CHOIX(Q()[0]);
+ const envoyer=async(rep,partiel)=>{const {data,error}=await SB.rpc('vote_repondre',{p_jeton:T,p_reponses:rep,p_partiel:partiel});if(error){msg=`<div class="err" role="alert">${esc(erreur(error))}</div>`;return false}info=data;R=structuredClone(info.mes_reponses||{});msg=merci();return true};
  (async()=>{
   const r=await SB.rpc('vote_info',{p_jeton:T});
   if(r.error||!r.data){carte(`<div class="err" style="margin:0">${esc(r.error?erreur(r.error):ERR.lien_inconnu)}</div>`);return}
-  info=r.data;
-  if(C!==null&&info.ouvert){const c=info.multiple?[...new Set([...(info.mes_choix||[]),C])]:[C];await voter(c)}
+  info=r.data;R=structuredClone(info.mes_reponses||{});
+  if(C!==null&&info.ouvert){const q=Q().find(x=>x.id===QID)||Q()[0];
+   if(q&&CHOIX(q)){const v=q.type==='multiple'?[...new Set([...(R[q.id]||[]),C])]:[C];await envoyer({[q.id]:v},true);if(Q().length>1)msg=`<div class="ok" role="status"><b>Merci, votre réponse « ${esc((q.choix||[])[C]??'')} » est enregistrée.</b> Complétez les autres questions ci-dessous, puis cliquez sur « Enregistrer mes réponses ».</div>`}}
   else if(!info.ouvert)msg=`<div class="note">${ERR.clos}</div>`;
   rendre()})();
 
- function rendre(){const sel=new Set(info.mes_choix||[]),ferme=!info.ouvert;
-  app.innerHTML=`<div class="card ${info.multiple?'multi':''}">${msg}<h1>${esc(info.question)}</h1>
-  <p class="mute small">${info.multiple?'Plusieurs réponses possibles : cliquez pour cocher ou décocher.':'Une seule réponse : cliquez pour choisir ou changer.'} Une voix par foyer.</p>
-  ${(info.choix||[]).map((c,i)=>`<button class="ch" data-i="${i}" aria-pressed="${sel.has(i)}" ${ferme?'disabled':''}><span class="m" aria-hidden="true"></span><span>${esc(c)}</span></button>`).join('')}
-  ${!sel.size&&!ferme?'<p class="small mute" style="margin:8px 0 0">Aucune réponse enregistrée pour votre foyer.</p>':''}</div>`;
+ function champ(q,i,ferme){const v=R[q.id],t=q.type||'unique';
+  let h=`<fieldset class="qq" style="border:0;padding:0;margin:0 0 18px"><legend style="font-weight:600;margin-bottom:8px;padding:0">${Q().length>1?`${i+1}. `:''}${esc(q.libelle||'')}</legend>`;
+  if(CHOIX(q)){const sel=new Set(v||[]);h+=`<p class="mute small" style="margin:-4px 0 8px">${t==='multiple'?'Plusieurs réponses possibles.':'Une seule réponse.'}</p><div class="${t==='multiple'?'multi':''}">`+(q.choix||[]).map((c,k)=>`<button type="button" class="ch" data-q="${esc(q.id)}" data-i="${k}" aria-pressed="${sel.has(k)}" ${ferme?'disabled':''}><span class="m" aria-hidden="true"></span><span>${esc(c)}</span></button>`).join('')+`</div>`}
+  else if(t==='nombre')h+=`<div style="display:flex;align-items:center;gap:10px"><input class="in" data-q="${esc(q.id)}" type="number" inputmode="decimal" min="0" step="any" value="${v??''}" placeholder="0" ${ferme?'disabled':''} style="max-width:160px"><span class="mute">${esc(q.unite||'')}</span></div>`;
+  else h+=`<input class="in" data-q="${esc(q.id)}" type="text" maxlength="300" value="${esc(v??'')}" ${ferme?'disabled':''}>`;
+  return h+`</fieldset>`}
+
+ function rendre(){const ferme=!info.ouvert;
+  if(simple()){const q=Q()[0],sel=new Set(R[q.id]||[]);
+   app.innerHTML=`<div class="card ${q.type==='multiple'?'multi':''}">${msg}<h1>${esc(q.libelle||info.titre)}</h1>
+   <p class="mute small">${q.type==='multiple'?'Plusieurs réponses possibles : cliquez pour cocher ou décocher.':'Une seule réponse : cliquez pour choisir ou changer.'} Une voix par foyer.</p>
+   ${(q.choix||[]).map((c,i)=>`<button class="ch" data-i="${i}" aria-pressed="${sel.has(i)}" ${ferme?'disabled':''}><span class="m" aria-hidden="true"></span><span>${esc(c)}</span></button>`).join('')}
+   ${!sel.size&&!ferme?'<p class="small mute" style="margin:8px 0 0">Aucune réponse enregistrée pour votre foyer.</p>':''}</div>`;
+   if(ferme)return;
+   app.querySelectorAll('.ch').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i;let c;
+    if(q.type==='multiple'){const s=new Set(R[q.id]||[]);s.has(i)?s.delete(i):s.add(i);c=[...s];if(!c.length){msg=`<div class="err">${ERR.aucun_choix}</div>`;rendre();return}}else c=[i];
+    app.querySelectorAll('.ch').forEach(x=>x.disabled=true);await envoyer({[q.id]:c},true);rendre()});return}
+  app.innerHTML=`<div class="card">${msg}<h1>${esc(info.titre||'Sondage')}</h1><p class="mute small">Une réponse par foyer${info.fin?`, jusqu’au ${esc(fmt(info.fin))}`:''}. Les questions sont facultatives : répondez à celles qui vous concernent.</p>
+  <form id="fm" novalidate>${Q().map((q,i)=>champ(q,i,ferme)).join('')}${ferme?'':'<button class="ch" type="submit" style="justify-content:center;background:var(--pri);color:var(--on);border-color:var(--pri);font-weight:600">Enregistrer mes réponses</button>'}</form></div>`;
   if(ferme)return;
-  app.querySelectorAll('.ch').forEach(b=>b.onclick=async()=>{const i=+b.dataset.i;let c;
-   if(info.multiple){const s=new Set(info.mes_choix||[]);s.has(i)?s.delete(i):s.add(i);c=[...s];if(!c.length){msg=`<div class="err">${ERR.aucun_choix}</div>`;rendre();return}}else c=[i];
-   app.querySelectorAll('.ch').forEach(x=>x.disabled=true);await voter(c);rendre()})}
+  app.querySelectorAll('.ch[data-q]').forEach(b=>b.onclick=()=>{const q=Q().find(x=>x.id===b.dataset.q),i=+b.dataset.i;let s=new Set(R[q.id]||[]);
+   if(q.type==='multiple')s.has(i)?s.delete(i):s.add(i);else s=s.has(i)?new Set():new Set([i]);R[q.id]=[...s].sort((a,b)=>a-b);
+   b.closest('fieldset').querySelectorAll('.ch').forEach(x=>x.setAttribute('aria-pressed',s.has(+x.dataset.i)))});
+  app.querySelectorAll('.in').forEach(e=>e.oninput=()=>{R[e.dataset.q]=e.value});
+  $('#fm').onsubmit=async ev=>{ev.preventDefault();const rep={};Q().forEach(q=>{const v=R[q.id];if(v==null)return;if(CHOIX(q)){if(v.length)rep[q.id]=v}else if(String(v).trim()!=='')rep[q.id]=(q.type==='nombre'?String(v).replace(',','.'):v)});
+   const b=app.querySelector('button[type=submit]');b.disabled=true;b.textContent='Enregistrement…';await envoyer(rep,false);rendre();window.scrollTo({top:0,behavior:'smooth'})}}
 }
 </script>
 </body>
