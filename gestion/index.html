@@ -1448,11 +1448,18 @@ Object.assign(ACT,{
 /* texte WhatsApp d'une communication (à copier dans le groupe d'annonces) */
 function envTexteWa(e){const secs=(e.sections||[]).filter(s=>s.titre||s.texte||s.sondage);
  let t=`*${e.sujet||''}*\n\n`+String(e.intro||'').replace(/\{prenom\}/g,'à toutes et à tous').replace(/\{numero\}/g,'').trim()+'\n';
- secs.forEach(s=>{t+=`\n*${s.titre||''}*\n${s.texte||''}\n`;const q=s.sondage&&S.sondages[s.sondage];if(q)t+=`📊 Sondage « ${q.question} » : répondez avec le lien personnel reçu par e-mail (une voix par foyer).\n`});
+ secs.forEach(s=>{t+=`\n*${s.titre||''}*\n${s.texte||''}\n`;const q=s.sondage&&S.sondages[s.sondage];if(q)t+=`📊 Sondage « ${q.question} » : ${voteLien(s.sondage)}\n(une réponse par foyer ; identifiez-vous avec l’e-mail de votre adhésion, ou utilisez le lien reçu par e-mail)\n`});
  return (t+`\n${e.signature||''}`).trim()}
 const _envViewWa=envView;
 envView=function(id){_envViewWa(id);const e=S.envois[id];if(!e)return;const f=$('#dlgF');if(f&&!f.querySelector('[data-act=entwa]'))f.insertAdjacentHTML('afterbegin',`<button class="btn" data-act="entwa">${ico('brand-whatsapp')}Texte WhatsApp</button>`);
  ACT.entwa=async()=>{const t=envTexteWa(e);try{await navigator.clipboard.writeText(t);toast('Texte copié : colle-le dans le groupe d’annonces')}catch{modal('Texte WhatsApp',`<textarea style="min-height:260px">${esc(t)}</textarea>`,`<button class="btn" data-act="close">Fermer</button>`)}}};
+
+/* lien commun d'un sondage (WhatsApp, affiche…) : le membre s'identifie par e-mail et reçoit le lien de son foyer */
+const voteLien=id=>'https://associationlesparcs.be/vote/?s='+encodeURIComponent(id);
+const _sondViewLien=sondView;
+sondView=function(id){_sondViewLien(id);const s=S.sondages[id],b=$('#dlgB');if(!s||!b||b.querySelector('.vlien'))return;
+ b.insertAdjacentHTML('beforeend',`<div class="vlien" style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px"><div class="small"><b>Lien à publier dans WhatsApp</b></div><div class="small mute" style="margin:4px 0 8px">Le membre s’identifie avec son e-mail (code à 8 chiffres) et répond pour son foyer : une voix par foyer, la même que par e-mail. Ne marche que si son adresse est dans sa fiche foyer.</div><code style="word-break:break-all;font-size:12.5px">${esc(voteLien(id))}</code>${s.statut==='ouvert'?'':'<div class="small neg" style="margin-top:6px">Le sondage n’est pas ouvert : le lien refusera les réponses.</div>'}<div style="margin-top:8px"><button class="btn s" data-act="vlcopy" data-id="${esc(id)}">${ico('copy')}Copier le lien</button></div></div>`)};
+Object.assign(ACT,{vlcopy:async d=>{const id=d?.id||'';try{await navigator.clipboard.writeText(voteLien(id));toast('Lien copié')}catch{toast(voteLien(id))}}});
 /* ---------- connexion et données (Supabase) ---------- */
 const CFG=window.LP_CONFIG||{};
 let SB=null,wseq=0;
