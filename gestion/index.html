@@ -1411,7 +1411,7 @@ const waFoyerDe=num=>{const n=waNum(num);if(!n)return null;const f=foyers().find
 const waLien=()=>String(S.cfg.liens?.whatsapp||'').trim();
 const waJoignables=()=>actifs().filter(f=>f.consent?.whatsapp!==false&&mobiles(f).some(m=>waNum(m)));
 function waCard(){const J=waJoignables(),dans=actifs().filter(f=>waDans(f.id)).length,horsMembres=L('wa').filter(x=>x.dans&&(!S.foyers[x.id]||S.foyers[x.id].statut==='ancien')).length,l=waLien();
- return card('Communauté WhatsApp',`<div class="cb small"><p style="margin:0 0 10px">Annonces uniquement (seuls les admins écrivent), réservées aux membres : chaque demande d’adhésion est validée par un admin, après vérification du numéro ici.</p>
+ return card('Communauté WhatsApp',`<div class="cb small"><p style="margin:0 0 10px">Annonces uniquement (seuls les admins écrivent), réservées aux membres : le lien d’invitation fait entrer sans validation : ne l’envoie qu’aux membres (bouton « Inviter les membres »), et vérifie ici les numéros qui ont rejoint.</p>
  <div class="kpis" style="margin-bottom:10px">${kpi(`${dans} / ${J.length}`,'Foyers dans la communauté','joignables par WhatsApp')}${kpi(J.filter(f=>!waDans(f.id)).length,'À inviter')}${kpi(horsMembres,'À retirer','plus membres actifs')}</div>
  <p style="margin:0 0 10px">${l?`Lien d’invitation : <a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>`:'<span class="neg">Lien d’invitation pas encore renseigné.</span>'}</p>
  <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s p" data-act="waverif">${ico('user-check')}Vérifier des demandes</button><button class="btn s" data-act="wainv">${ico('brand-whatsapp')}Inviter les membres</button>${horsMembres?`<button class="btn s" data-act="waretirer">${ico('user-minus')}À retirer</button>`:''}<button class="btn s g" data-act="walien">${ico('link')}Lien d’invitation</button><button class="btn s g" data-act="waguide">${ico('help')}Créer la communauté</button></div></div>`)}
@@ -1424,7 +1424,7 @@ Object.assign(ACT,{
   <li>WhatsApp › onglet <b>Communautés</b> › <b>Nouvelle communauté</b>.</li>
   <li>Nom : <b>Association des habitants des Parcs</b> ; description : rappel de la charte (convivialité, solidarité, sécurité ; annonces uniquement).</li>
   <li>La communauté crée un <b>groupe d’annonces</b> où seuls les admins écrivent. Ne crée pas d’autres groupes de discussion (la charte prévoit un canal à sens unique).</li>
-  <li>Réglages de la communauté : active la <b>validation des nouveaux membres</b> (demandes d’adhésion examinées par un admin).</li>
+  <li>Réglages de la communauté : seuls les admins ajoutent des membres (le lien d’invitation, lui, fait entrer directement : ne le donne qu’aux membres).</li>
   <li>Ajoute <b>Réginald comme administrateur</b>, pour ne pas dépendre d’un seul téléphone.</li>
   <li><b>Inviter via un lien</b> › Copier le lien, puis colle-le ici dans « Lien d’invitation ».</li>
   <li>À chaque demande : copie le numéro du demandeur dans « Vérifier des demandes ». Numéro reconnu et foyer actif → accepter ; sinon → refuser ou demander son nom.</li></ol>
@@ -1437,7 +1437,7 @@ Object.assign(ACT,{
   ACT.wadans=(d,el)=>{waMarquer(d.id,true,d.n);el.outerHTML='<span class="small ok">noté</span>';render()}},
  wainv:()=>{const l=waLien();if(!l)return toast('Renseignez d’abord le lien d’invitation de la communauté.');
   const F=waJoignables().filter(f=>!waDans(f.id));
-  const txt=f=>`Bonjour ${(f.personnes||[]).map(p=>p.prenom).filter(Boolean).join(' et ')||''},\n\nL’Association des habitants des Parcs a maintenant sa communauté WhatsApp : des annonces uniquement (seuls les organisateurs écrivent), réservées aux membres.\n\nPour la rejoindre : ${l}\nVotre demande sera validée par un organisateur.\n\nGaël et Réginald`;
+  const txt=f=>`Bonjour ${(f.personnes||[]).map(p=>p.prenom).filter(Boolean).join(' et ')||''},\n\nL’Association des habitants des Parcs a maintenant sa communauté WhatsApp : des annonces uniquement (seuls les organisateurs écrivent), réservées aux membres.\n\nPour la rejoindre : ${l}\nCe lien est réservé aux membres : merci de ne pas le transférer.\n\nGaël et Réginald`;
   modal(`Inviter les membres · ${F.length} foyer(s)`,`<p class="small" style="margin-top:0">Chaque bouton ouvre WhatsApp avec un message personnel déjà rédigé, envoyé depuis ton téléphone. Seuls les foyers qui acceptent WhatsApp et ont un GSM sont listés.</p>
   ${F.length?`<table class="stack"><thead><tr><th>Foyer</th><th>Inviter</th><th></th></tr></thead><tbody>${F.map(f=>`<tr><td>${esc(f.num+' – '+fNom(f))}</td><td>${mobiles(f).map(waNum).filter(Boolean).map(m=>`<a class="btn s" href="${esc('https://wa.me/'+m.replace('+','')+'?text='+encodeURIComponent(txt(f)))}" target="_blank" rel="noopener">${ico('brand-whatsapp')}${esc(telFmt(m))}</a>`).join(' ')}</td><td><button class="btn s g" data-act="wadans" data-id="${esc(f.id)}">${ico('check')}A rejoint</button></td></tr>`).join('')}</tbody></table>`:empty('Tous les foyers joignables sont dans la communauté.')}`,`<button class="btn" data-act="close">Fermer</button>`,null,true);
   ACT.wadans=(d,el)=>{waMarquer(d.id,true);el.closest('tr').remove()}},
