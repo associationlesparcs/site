@@ -73,8 +73,8 @@ function login(msg){
  <p>Cette page permet aux membres de l’association de prévenir directement leurs voisins du quartier (absence, colis, petit service…). Utilisez l’adresse e-mail donnée lors de votre adhésion.</p>
  <div id="la"><label>Votre adresse e-mail<input id="le" type="email" autocomplete="email" inputmode="email" placeholder="prenom@exemple.be"></label>
  <button class="btn p w" id="lsend">Recevoir un code de connexion</button></div>
- <div id="lb" hidden><p>Un e-mail vient d’être envoyé à <b id="lto"></b>. <b>Recopiez ici le code à 6 chiffres</b> qu’il contient :</p>
- <label>Code reçu<input id="lc" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+ <div id="lb" hidden><p>Un e-mail vient d’être envoyé à <b id="lto"></b>. <b>Recopiez ici le code (8 chiffres)</b> qu’il contient :</p>
+ <label>Code reçu<input id="lc" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="12345678"></label>
  <button class="btn p w" id="lok">Se connecter</button><p class="small mute" style="margin:10px 0 0">Le lien de l’e-mail marche aussi, mais seulement s’il s’ouvre dans ce navigateur, sur cet appareil. Sur un autre appareil, utilisez le code.</p><p class="small" style="margin-top:10px"><a href="#" id="lback">Changer d’adresse</a></p></div>
  <p class="small mute" id="lm" role="status">${esc(msg||'Pas de mot de passe : un code vous est envoyé par e-mail. Pensez à regarder dans les indésirables.')}</p></div>`;
  const send=async()=>{const e=$('#le').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){$('#lm').textContent='Adresse e-mail invalide.';return}
