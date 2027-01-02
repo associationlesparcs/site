@@ -13,7 +13,12 @@
    PICTURE: l'outil lui-même ; tableaux denses, indicateurs chiffrés.
    COLOUR and TYPE: gris clair, cartes blanches, vert très foncé pour l'action ; Inter.
    LAYOUT: menu latéral groupé, barre supérieure (fil d'Ariane, recherche, exercice), contenu. */
-:root{color-scheme:light dark;--bg:light-dark(#f5f6f7,#0e1012);--card:light-dark(#fff,#16181b);--side:light-dark(#fafafa,#121417);--ink:light-dark(#111827,#e6e8eb);--mute:light-dark(#6b7280,#9aa1ab);--faint:light-dark(#9ca3af,#6b7280);--line:light-dark(#e5e7eb,#262a2f);--hov:light-dark(#f0f1f3,#1d2024);--sel:light-dark(#e8ebee,#23272c);--pri:light-dark(#12261b,#d9ece0);--on:light-dark(#fff,#0e1a13);--acc:light-dark(#1f6f43,#7fcf9f);--ok:light-dark(#15803d,#6ee7a0);--okb:light-dark(#e8f5ec,#142a1d);--wa:light-dark(#a16207,#f2c96b);--wab:light-dark(#fdf4dc,#2e2611);--no:light-dark(#b42318,#ff9b91);--nob:light-dark(#fdecea,#33191a);--nb:light-dark(#f1f2f4,#1d2024)}
+:root{color-scheme:light dark;--bg:#f5f6f7;--card:#fff;--side:#fafafa;--ink:#111827;--mute:#6b7280;--faint:#9ca3af;--line:#e5e7eb;--hov:#f0f1f3;--sel:#e8ebee;--pri:#12261b;--on:#fff;--acc:#1f6f43;--ok:#15803d;--okb:#e8f5ec;--wa:#a16207;--wab:#fdf4dc;--no:#b42318;--nob:#fdecea;--nb:#f1f2f4}@media (prefers-color-scheme:dark){/* VOICE: sobre, professionnel, précis — un logiciel de trésorerie associative.
+   IDEA: le registre comptable : colonnes alignées, montants à droite, statuts discrets.
+   PICTURE: l'outil lui-même ; tableaux denses, indicateurs chiffrés.
+   COLOUR and TYPE: gris clair, cartes blanches, vert très foncé pour l'action ; Inter.
+   LAYOUT: menu latéral groupé, barre supérieure (fil d'Ariane, recherche, exercice), contenu. */
+:root{--bg:#0e1012;--card:#16181b;--side:#121417;--ink:#e6e8eb;--mute:#9aa1ab;--faint:#6b7280;--line:#262a2f;--hov:#1d2024;--sel:#23272c;--pri:#d9ece0;--on:#0e1a13;--acc:#7fcf9f;--ok:#6ee7a0;--okb:#142a1d;--wa:#f2c96b;--wab:#2e2611;--no:#ff9b91;--nob:#33191a;--nb:#1d2024}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;font-feature-settings:"tnum" 0}
@@ -100,7 +105,7 @@ label{display:block;font-size:12.5px;font-weight:500;color:var(--mute);margin-bo
 label.ck{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:13.5px}label.ck input{width:auto;min-height:auto}
 .f2{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
 table{width:100%;border-collapse:collapse}
-th{font-size:12px;color:var(--mute);text-align:left;font-weight:500;background:light-dark(#fafbfb,#14161a)}
+th{font-size:12px;color:var(--mute);text-align:left;font-weight:500;background:#fafbfb}@media (prefers-color-scheme:dark){th{background:#14161a}}
 th,td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr[data-act]{cursor:pointer}tr[data-act]:hover td{background:var(--hov)}
