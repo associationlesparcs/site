@@ -397,7 +397,7 @@ const evCode=e=>`E${e.num} – ${e.titre} (${fmtD(e.date)})`;
 const inscLink=e=>{if(/^https:\/\//.test(e.inscUrl||''))return e.inscUrl;const f=S.cfg.portail?.inscForm||'';return /^https:\/\//.test(f)?f+(f.includes('?')?'&':'?')+'evenement='+encodeURIComponent(evCode(e)):''};
 const actus=()=>L('actus').sort((a,b)=>(b.epingle?1:0)-(a.epingle?1:0)||String(b.date).localeCompare(String(a.date)));
 function portalPayload(){const c=S.cfg,P=c.portail||{};
- return {asso:{nom:c.nom,beneficiaire:c.beneficiaire,iban:String(c.iban||'').replace(/\s/g,''),bic:c.bic,email:c.email,annee:c.annee,cotisation:cfgCotis(c.annee),cotisEnLigne:P.cotis!==false,intro:P.intro||'',whatsapp:c.liens?.whatsapp||'',facebook:c.liens?.facebook||'',adhesion:c.liens?.form||''},
+ return {asso:{nom:c.nom,beneficiaire:c.beneficiaire,iban:String(c.iban||'').replace(/\s/g,''),bic:c.bic,email:c.email,annee:c.annee,cotisation:cfgCotis(c.annee),cotisEnLigne:P.cotis!==false,intro:P.intro||'',whatsapp:'',facebook:c.liens?.facebook||'',adhesion:c.liens?.form||''},
   evenements:evts().filter(e=>e.publie&&e.date>=today()).map(e=>({num:e.num,titre:e.titre,date:e.date,heure:e.heure||'',lieu:e.lieu||'',description:e.description||'',paf:paf(e),articles:e.articles||[],inscription:inscLink(e),capacite:num(e.capacite)||0,inscrits:sum(inscOf(e.id),i=>num(i.adultes)+num(i.enfants))})),
   actualites:actus().filter(a=>a.publie).slice(0,30).map(a=>({titre:a.titre,date:a.date,axe:a.axe,texte:a.texte,bouton:a.bouton||'',lien:/^https:\/\//.test(a.lien||'')?a.lien:'',epingle:!!a.epingle}))}}
 const payloadHash=()=>hash(JSON.stringify(portalPayload()));
@@ -1419,7 +1419,7 @@ const _vCommWa=vComm;
 vComm=function(){const h=_vCommWa(),k=h.indexOf('<p class="note"');const c=waCard();return k<0?h+c:h.slice(0,k)+c+h.slice(k)};
 function waMarquer(fid,v,num){const d={...(S.wa[fid]||{}),dans:!!v,quand:new Date().toISOString(),par:S.email};if(num)d.numero=num;put('wa',fid,d)}
 Object.assign(ACT,{
- walien:()=>modal('Lien d’invitation de la communauté',`<label>Lien (WhatsApp › communauté › Inviter › Copier le lien)<input id="wa_l" value="${esc(waLien())}" placeholder="https://chat.whatsapp.com/…"></label><p class="small mute">C’est le même réglage que « lien de la chaîne WhatsApp » du portail.</p>`,null,()=>{const v=fv('wa_l');if(v&&!/^https:\/\/(chat\.)?whatsapp\.com\//.test(v)){toast('Le lien doit commencer par https://chat.whatsapp.com/');return}S.cfg.liens={...(S.cfg.liens||{}),whatsapp:v};putCfg();closeModal();toast('Lien enregistré');render()}),
+ walien:()=>modal('Lien d’invitation de la communauté',`<label>Lien (WhatsApp › communauté › Inviter › Copier le lien)<input id="wa_l" value="${esc(waLien())}" placeholder="https://chat.whatsapp.com/…"></label><p class="small mute">Ne le publiez jamais (site, Facebook, affiche) : quiconque a ce lien peut rejoindre la communauté. Il n’est pas repris dans l’export du site public ; envoyez-le uniquement aux membres vérifiés.</p>`,null,()=>{const v=fv('wa_l');if(v&&!/^https:\/\/(chat\.)?whatsapp\.com\//.test(v)){toast('Le lien doit commencer par https://chat.whatsapp.com/');return}S.cfg.liens={...(S.cfg.liens||{}),whatsapp:v};putCfg();closeModal();toast('Lien enregistré');render()}),
  waguide:()=>modal('Créer la communauté (sur ton téléphone)',`<ol class="list small">
   <li>WhatsApp › onglet <b>Communautés</b> › <b>Nouvelle communauté</b>.</li>
   <li>Nom : <b>Association des habitants des Parcs</b> ; description : rappel de la charte (convivialité, solidarité, sécurité ; annonces uniquement).</li>
