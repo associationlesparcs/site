@@ -191,8 +191,8 @@ const DEF={nom:'Association des habitants des Parcs',beneficiaire:'Association d
  catDep:['Autocollants','Location de salle','Achats événements','Assurance','Frais bancaires','Impression et fournitures','Autres dépenses'],
  regles:[{mot:'frais de gestion',cat:'Frais bancaires'},{mot:'redevance',cat:'Frais bancaires'}],
  liens:{whatsapp:'',facebook:'',form:''},formSheet:'',portail:{url:'',intro:'',inscForm:'',cotis:true}};
-const S={cfg:structuredClone(DEF),foyers:{},mouv:{},evts:{},insc:{},pubs:{},demandes:{},actus:{},sondages:{},factures:{},achats:{},commandes:{},materiel:{},fournisseurs:{},appels:{},absences:{},voisinage:{},envois:{},votes:{},elog:{},etat:{},equipe:{},email:'',db:null,dl:null,mode:'loading',canEdit:true,role:'admin',noData:false};
-const COL={foyers:'foyers',mouv:'mouvements',evts:'evenements',insc:'inscriptions',pubs:'publications',demandes:'demandes',actus:'actualites',sondages:'sondages',factures:'factures',achats:'achats',commandes:'commandes',materiel:'materiel',fournisseurs:'fournisseurs',appels:'appels',absences:'absences',voisinage:'voisinage',envois:'envois',votes:'votes',elog:'envoi_log'};
+const S={cfg:structuredClone(DEF),foyers:{},mouv:{},evts:{},insc:{},pubs:{},demandes:{},actus:{},sondages:{},factures:{},achats:{},commandes:{},materiel:{},fournisseurs:{},appels:{},absences:{},voisinage:{},envois:{},votes:{},elog:{},wa:{},etat:{},equipe:{},email:'',db:null,dl:null,mode:'loading',canEdit:true,role:'admin',noData:false};
+const COL={foyers:'foyers',mouv:'mouvements',evts:'evenements',insc:'inscriptions',pubs:'publications',demandes:'demandes',actus:'actualites',sondages:'sondages',factures:'factures',achats:'achats',commandes:'commandes',materiel:'materiel',fournisseurs:'fournisseurs',appels:'appels',absences:'absences',voisinage:'voisinage',envois:'envois',votes:'votes',elog:'envoi_log',wa:'whatsapp'};
 const UI={sent:new Set(),ex:YEAR,q:'',rue:'',cot:'',auto:'',contact:'',fsrc:'',fcat:'',fev:'',evt:'',seg:'tous',segRue:'',segEv:'',axe:'Convivialité',tpl:'',sujet:'',msg:''};
 let chain=Promise.resolve();
 function queue(fn){chain=chain.then(fn).catch(e=>{console.error(e);if(/denied|forbidden|permission|not_granted/i.test(e?.code||'')||(isG()&&e?.code==='invalid_argument')){toast(isG()?'Enregistrement refusé : action réservée aux administrateurs.':'Enregistrement refusé par le serveur.')}else if(e?.code==='invalid_argument'){S.canEdit=false;toast("Enregistrement refusé : accès en lecture seule.");render()}else if(e?.code==='quota_exceeded')toast("Capacité de la base atteinte : "+(e.message||''));else toast("Enregistrement impossible. Réessayez.")});return chain}
@@ -1400,6 +1400,59 @@ envApercu=function(id){_envApercuBase(id);
   const bloc=[...document.querySelectorAll('#dlgB [style*="border-top"]')][i]?.querySelector('[style*="background:var(--hov)"]');if(!bloc)return;const Q=sQs(q),q1=Q[0];
   bloc.innerHTML=`<p class="small mute" style="margin:0 0 4px;text-transform:uppercase">Sondage · ${esc(q.question)}</p>`+(qChoix(q1)?`<b style="font-weight:600">${esc(q1.libelle)}</b><p class="small mute" style="margin:2px 0 8px">Cliquez sur votre réponse — une voix par foyer.</p>${(q1.choix||[]).map(c=>`<span class="btn s p" style="margin:0 6px 6px 0;pointer-events:none">${esc(c)}</span>`).join('')}${Q.length>1?`<p class="small" style="margin:6px 0 0">Après le clic, une page s’ouvre pour : ${esc(Q.slice(1).map(x=>x.libelle).join(' · '))}.</p>`:''}`
    :`${Q.map((x,k)=>`${k+1}. ${esc(x.libelle)}${x.unite?` (${esc(x.unite)})`:''}`).join('<br>')}<br><span class="btn s p" style="margin-top:8px;pointer-events:none">Répondre au sondage</span>`)})};
+
+/* ---------- communauté WhatsApp (annonces, membres validés) ----------
+   WhatsApp n'offre aucune connexion officielle aux groupes ni aux chaînes : l'outil aide
+   l'admin (vérifier les demandes d'adhésion, inviter, suivre, préparer les textes).
+   Suivi rangé dans la collection « whatsapp » (id = foyer) pour ne pas toucher aux fiches. */
+const waDans=fid=>!!S.wa?.[fid]?.dans;
+const waNum=t=>{const x=tel(t);return telOk(x)?x:''};
+const waFoyerDe=num=>{const n=waNum(num);if(!n)return null;const f=foyers().find(f=>mobiles(f).map(waNum).includes(n));return f||null};
+const waLien=()=>String(S.cfg.liens?.whatsapp||'').trim();
+const waJoignables=()=>actifs().filter(f=>f.consent?.whatsapp!==false&&mobiles(f).some(m=>waNum(m)));
+function waCard(){const J=waJoignables(),dans=actifs().filter(f=>waDans(f.id)).length,horsMembres=L('wa').filter(x=>x.dans&&(!S.foyers[x.id]||S.foyers[x.id].statut==='ancien')).length,l=waLien();
+ return card('Communauté WhatsApp',`<div class="cb small"><p style="margin:0 0 10px">Annonces uniquement (seuls les admins écrivent), réservées aux membres : chaque demande d’adhésion est validée par un admin, après vérification du numéro ici.</p>
+ <div class="kpis" style="margin-bottom:10px">${kpi(`${dans} / ${J.length}`,'Foyers dans la communauté','joignables par WhatsApp')}${kpi(J.filter(f=>!waDans(f.id)).length,'À inviter')}${kpi(horsMembres,'À retirer','plus membres actifs')}</div>
+ <p style="margin:0 0 10px">${l?`Lien d’invitation : <a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>`:'<span class="neg">Lien d’invitation pas encore renseigné.</span>'}</p>
+ <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s p" data-act="waverif">${ico('user-check')}Vérifier des demandes</button><button class="btn s" data-act="wainv">${ico('brand-whatsapp')}Inviter les membres</button>${horsMembres?`<button class="btn s" data-act="waretirer">${ico('user-minus')}À retirer</button>`:''}<button class="btn s g" data-act="walien">${ico('link')}Lien d’invitation</button><button class="btn s g" data-act="waguide">${ico('help')}Créer la communauté</button></div></div>`)}
+const _vCommWa=vComm;
+vComm=function(){const h=_vCommWa(),k=h.indexOf('<p class="note"');const c=waCard();return k<0?h+c:h.slice(0,k)+c+h.slice(k)};
+function waMarquer(fid,v,num){const d={...(S.wa[fid]||{}),dans:!!v,quand:new Date().toISOString(),par:S.email};if(num)d.numero=num;put('wa',fid,d)}
+Object.assign(ACT,{
+ walien:()=>modal('Lien d’invitation de la communauté',`<label>Lien (WhatsApp › communauté › Inviter › Copier le lien)<input id="wa_l" value="${esc(waLien())}" placeholder="https://chat.whatsapp.com/…"></label><p class="small mute">C’est le même réglage que « lien de la chaîne WhatsApp » du portail.</p>`,null,()=>{const v=fv('wa_l');if(v&&!/^https:\/\/(chat\.)?whatsapp\.com\//.test(v)){toast('Le lien doit commencer par https://chat.whatsapp.com/');return}S.cfg.liens={...(S.cfg.liens||{}),whatsapp:v};putCfg();closeModal();toast('Lien enregistré');render()}),
+ waguide:()=>modal('Créer la communauté (sur ton téléphone)',`<ol class="list small">
+  <li>WhatsApp › onglet <b>Communautés</b> › <b>Nouvelle communauté</b>.</li>
+  <li>Nom : <b>Association des habitants des Parcs</b> ; description : rappel de la charte (convivialité, solidarité, sécurité ; annonces uniquement).</li>
+  <li>La communauté crée un <b>groupe d’annonces</b> où seuls les admins écrivent. Ne crée pas d’autres groupes de discussion (la charte prévoit un canal à sens unique).</li>
+  <li>Réglages de la communauté : active la <b>validation des nouveaux membres</b> (demandes d’adhésion examinées par un admin).</li>
+  <li>Ajoute <b>Réginald comme administrateur</b>, pour ne pas dépendre d’un seul téléphone.</li>
+  <li><b>Inviter via un lien</b> › Copier le lien, puis colle-le ici dans « Lien d’invitation ».</li>
+  <li>À chaque demande : copie le numéro du demandeur dans « Vérifier des demandes ». Numéro reconnu et foyer actif → accepter ; sinon → refuser ou demander son nom.</li></ol>
+  <p class="small mute">Les libellés exacts peuvent varier selon la version de WhatsApp (iPhone ou Android).</p>`,`<button class="btn p" data-act="close">Fermer</button>`),
+ waverif:()=>{modal('Vérifier des demandes d’adhésion',`<label>Numéro(s) des demandeurs (un ou plusieurs, copiés depuis WhatsApp)<textarea id="wa_t" style="min-height:90px" placeholder="+32 470 12 34 56"></textarea></label><button class="btn s p" data-act="wago">Vérifier</button><div id="wa_r" style="margin-top:12px"></div>`,`<button class="btn" data-act="close">Fermer</button>`,null,true);
+  ACT.wago=()=>{const nums=[...new Set((String($('#wa_t').value).match(/\+?\d[\d \t./()-]{7,}\d/g)||[]).map(waNum).filter(Boolean))];
+   if(!nums.length){$('#wa_r').innerHTML='<p class="small neg">Aucun numéro reconnu.</p>';return}
+   $('#wa_r').innerHTML=`<table class="stack"><thead><tr><th>Numéro</th><th>Foyer</th><th>Verdict</th><th></th></tr></thead><tbody>${nums.map(n=>{const f=waFoyerDe(n);const ok=f&&f.statut!=='ancien',pay=f&&paye(f,UI.ex);
+    return `<tr><td class="money">${esc(telFmt(n))}</td><td>${f?`${esc(f.num+' – '+fNom(f))}<div class="small mute">${esc(fAdr(f))}</div>`:'<span class="mute">inconnu</span>'}</td><td>${ok?`<span class="pill ok">Membre : accepter</span>${pay?'':` <span class="pill wa">cotisation ${esc(UI.ex)} non payée</span>`}`:f?'<span class="pill no">Ancien membre : refuser</span>':'<span class="pill no">Inconnu : refuser ou demander son nom</span>'}</td><td>${ok?(waDans(f.id)?'<span class="small mute">déjà noté</span>':`<button class="btn s" data-act="wadans" data-id="${esc(f.id)}" data-n="${esc(n)}">${ico('check')}Noté : accepté</button>`):''}</td></tr>`}).join('')}</tbody></table>`};
+  ACT.wadans=(d,el)=>{waMarquer(d.id,true,d.n);el.outerHTML='<span class="small ok">noté</span>';render()}},
+ wainv:()=>{const l=waLien();if(!l)return toast('Renseignez d’abord le lien d’invitation de la communauté.');
+  const F=waJoignables().filter(f=>!waDans(f.id));
+  const txt=f=>`Bonjour ${(f.personnes||[]).map(p=>p.prenom).filter(Boolean).join(' et ')||''},\n\nL’Association des habitants des Parcs a maintenant sa communauté WhatsApp : des annonces uniquement (seuls les organisateurs écrivent), réservées aux membres.\n\nPour la rejoindre : ${l}\nVotre demande sera validée par un organisateur.\n\nGaël et Réginald`;
+  modal(`Inviter les membres · ${F.length} foyer(s)`,`<p class="small" style="margin-top:0">Chaque bouton ouvre WhatsApp avec un message personnel déjà rédigé, envoyé depuis ton téléphone. Seuls les foyers qui acceptent WhatsApp et ont un GSM sont listés.</p>
+  ${F.length?`<table class="stack"><thead><tr><th>Foyer</th><th>Inviter</th><th></th></tr></thead><tbody>${F.map(f=>`<tr><td>${esc(f.num+' – '+fNom(f))}</td><td>${mobiles(f).map(waNum).filter(Boolean).map(m=>`<a class="btn s" href="${esc('https://wa.me/'+m.replace('+','')+'?text='+encodeURIComponent(txt(f)))}" target="_blank" rel="noopener">${ico('brand-whatsapp')}${esc(telFmt(m))}</a>`).join(' ')}</td><td><button class="btn s g" data-act="wadans" data-id="${esc(f.id)}">${ico('check')}A rejoint</button></td></tr>`).join('')}</tbody></table>`:empty('Tous les foyers joignables sont dans la communauté.')}`,`<button class="btn" data-act="close">Fermer</button>`,null,true);
+  ACT.wadans=(d,el)=>{waMarquer(d.id,true);el.closest('tr').remove()}},
+ waretirer:()=>{const X=L('wa').filter(x=>x.dans&&(!S.foyers[x.id]||S.foyers[x.id].statut==='ancien'));
+  modal('À retirer de la communauté',`<p class="small" style="margin-top:0">Ces foyers sont notés dans la communauté mais ne sont plus membres actifs. Retire-les dans WhatsApp (communauté › membres), puis clique « Retiré ».</p><table class="stack"><tbody>${X.map(x=>{const f=S.foyers[x.id];return `<tr><td>${esc(f?f.num+' – '+fNom(f):'Foyer supprimé')}</td><td class="money">${esc(telFmt(x.numero||''))}</td><td><button class="btn s" data-act="waout" data-id="${esc(x.id)}">Retiré</button></td></tr>`}).join('')}</tbody></table>`,`<button class="btn" data-act="close">Fermer</button>`);
+  ACT.waout=(d,el)=>{waMarquer(d.id,false);el.closest('tr').remove();render()}}});
+
+/* texte WhatsApp d'une communication (à copier dans le groupe d'annonces) */
+function envTexteWa(e){const secs=(e.sections||[]).filter(s=>s.titre||s.texte||s.sondage);
+ let t=`*${e.sujet||''}*\n\n`+String(e.intro||'').replace(/\{prenom\}/g,'à toutes et à tous').replace(/\{numero\}/g,'').trim()+'\n';
+ secs.forEach(s=>{t+=`\n*${s.titre||''}*\n${s.texte||''}\n`;const q=s.sondage&&S.sondages[s.sondage];if(q)t+=`📊 Sondage « ${q.question} » : répondez avec le lien personnel reçu par e-mail (une voix par foyer).\n`});
+ return (t+`\n${e.signature||''}`).trim()}
+const _envViewWa=envView;
+envView=function(id){_envViewWa(id);const e=S.envois[id];if(!e)return;const f=$('#dlgF');if(f&&!f.querySelector('[data-act=entwa]'))f.insertAdjacentHTML('afterbegin',`<button class="btn" data-act="entwa">${ico('brand-whatsapp')}Texte WhatsApp</button>`);
+ ACT.entwa=async()=>{const t=envTexteWa(e);try{await navigator.clipboard.writeText(t);toast('Texte copié : colle-le dans le groupe d’annonces')}catch{modal('Texte WhatsApp',`<textarea style="min-height:260px">${esc(t)}</textarea>`,`<button class="btn" data-act="close">Fermer</button>`)}}};
 /* ---------- connexion et données (Supabase) ---------- */
 const CFG=window.LP_CONFIG||{};
 let SB=null,wseq=0;
