@@ -1350,15 +1350,17 @@ function importModal(){modal('Importer des données',`<p style="margin-top:0">Fi
 /* écran de connexion */
 function showLogin(msg){S.mode='login';document.body.classList.add('login');let el=$('#login');if(!el){el=document.createElement('div');el.id='login';document.body.append(el)}
  el.innerHTML=`<div class="lg"><div class="logo"><div class="mono">AP</div><div><b>Les Parcs</b><span>Outil de gestion · Association des habitants</span></div></div>
- <div id="lg_a"><label>Votre adresse e-mail<input id="lg_e" type="email" autocomplete="email" inputmode="email" placeholder="prenom@exemple.be"></label><button class="btn p" data-act="lg_send" style="width:100%;justify-content:center">Recevoir un lien de connexion</button></div>
- <div id="lg_b" hidden><p style="margin-top:0">Un e-mail vient d’être envoyé à <b id="lg_to"></b>. Cliquez sur le lien qu’il contient, ou recopiez ici le code à 6 chiffres :</p><label>Code<input id="lg_c" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label><button class="btn p" data-act="lg_code" style="width:100%;justify-content:center">Se connecter</button><p class="small"><a href="#" data-act="lg_back">Changer d’adresse</a></p></div>
- <p class="small mute" id="lg_m">${esc(msg||'Accès réservé à l’équipe de l’association. Pas de mot de passe : un lien de connexion vous est envoyé par e-mail.')}</p></div>`;
+ <div id="lg_a"><label>Votre adresse e-mail<input id="lg_e" type="email" autocomplete="email" inputmode="email" placeholder="prenom@exemple.be"></label><button class="btn p" data-act="lg_send" style="width:100%;justify-content:center">Recevoir un code de connexion</button></div>
+ <div id="lg_b" hidden><p style="margin-top:0">Un e-mail vient d’être envoyé à <b id="lg_to"></b>. <b>Recopiez ici le code à 6 chiffres</b> qu’il contient :</p><label>Code<input id="lg_c" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label><button class="btn p" data-act="lg_code" style="width:100%;justify-content:center">Se connecter</button><p class="small mute" style="margin:10px 0 0">Le lien de l’e-mail marche aussi, mais seulement s’il s’ouvre dans ce navigateur, sur cet appareil. Sur un autre appareil (téléphone, messagerie), utilisez le code.</p><p class="small"><a href="#" data-act="lg_back">Changer d’adresse</a></p></div>
+ <p class="small mute" id="lg_m">${esc(msg||'Accès réservé à l’équipe de l’association. Pas de mot de passe : un code de connexion vous est envoyé par e-mail.')}</p></div>`;
  setTimeout(()=>$('#lg_e')?.focus(),50)}
 Object.assign(ACT,{
  lg_send:async()=>{const e=fv('lg_e').toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){$('#lg_m').textContent='Adresse e-mail invalide.';return}$('#lg_m').textContent='Envoi…';
   const {error}=await SB.auth.signInWithOtp({email:e,options:{emailRedirectTo:APPURL,shouldCreateUser:true}});
-  if(error){$('#lg_m').textContent=/rate|limit|seconds/i.test(error.message)?'Trop de demandes : patientez une minute avant de redemander un lien.':'Envoi impossible : '+error.message;return}
-  $('#lg_a').hidden=true;$('#lg_b').hidden=false;$('#lg_to').textContent=e;$('#lg_m').textContent='Le lien et le code sont valables une heure. Pensez à regarder dans les indésirables.';setTimeout(()=>$('#lg_c')?.focus(),50)},
+  if(error){$('#lg_m').textContent=/rate|limit|seconds/i.test(error.message)?'Trop de demandes : patientez une minute avant de redemander un code.':'Envoi impossible : '+error.message;return}
+  $('#lg_a').hidden=true;$('#lg_b').hidden=false;$('#lg_to').textContent=e;$('#lg_m').textContent='Le code est valable une heure. Pensez à regarder dans les indésirables.';setTimeout(()=>$('#lg_c')?.focus(),50);
+  /* lien ouvert dans un autre onglet de ce navigateur : on se connecte tout seul */
+  clearInterval(window.__lgPoll);window.__lgPoll=setInterval(async()=>{if(S.mode!=='login'){clearInterval(window.__lgPoll);return}const {data}=await SB.auth.getSession();if(data?.session){clearInterval(window.__lgPoll);location.reload()}},3000)},
  lg_code:async()=>{const e=$('#lg_to').textContent,t=fv('lg_c').replace(/\s/g,'');if(!/^\d{6,10}$/.test(t)){$('#lg_m').textContent='Recopiez le code reçu par e-mail.';return}$('#lg_m').textContent='Vérification…';
   const {data,error}=await SB.auth.verifyOtp({email:e,token:t,type:'email'});if(error||!data?.session){$('#lg_m').textContent='Code incorrect ou expiré.';return}start(data.session)},
  lg_back:()=>{$('#lg_a').hidden=false;$('#lg_b').hidden=true},
