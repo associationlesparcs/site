@@ -1085,7 +1085,7 @@ const pct=(a,b)=>b?Math.round(a/b*100):0;
 function sBars(s,n,tot,unit){const mx=Math.max(1,...n);return (s.choix||[]).map((c,i)=>`<div class="hb"><span title="${esc(c)}">${esc(c)}</span><div class="bar"><i style="width:${n[i]/mx*100}%"></i></div><span class="n small" title="${n[i]} ${unit}">${n[i]} · ${pct(n[i],tot)} %</span></div>`).join('')}
 function vSondages(){const T=sondages();
  return ph('Sondages','Une voix par foyer : les membres répondent avec leur n° de foyer (formulaire Tally) ; la version WhatsApp est anonyme et comptée à part.',`<button class="btn p w" data-act="sond">${ico('plus')}Nouveau sondage</button>`)+
- card(`Sondages <span class="n">${T.length}</span>`,T.length?`<table class="stack"><thead><tr><th>N°</th><th>Question</th><th>Date limite</th><th>Réponses</th><th>En tête</th><th>Statut</th></tr></thead><tbody>${T.map(s=>{const r=sRes(s),b=r.votants?Math.max(...r.n):0,i=r.n.indexOf(b);return `<tr data-act="vsond" data-id="${s.id}" tabindex="0"><td class="money">S${s.num}</td><td><b style="font-weight:600">${esc(s.question)}</b></td><td class="money">${esc(fmtD(s.fin)||'—')}</td><td class="money">${r.votants} / ${actifs().length}</td><td class="small">${r.votants?esc(s.choix[i])+' ('+pct(b,r.votants)+' %)':'—'}</td><td>${SST[s.statut]||''}</td></tr>`}).join('')}</tbody></table>`:empty('Aucun sondage. Exemples : date du barbecue, intérêt pour un achat groupé, choix d’une animation…'))+
+ card(`Sondages <span class="n">${T.length}</span>`,T.length?`<table class="stack"><thead><tr><th>N°</th><th>Question</th><th>Date limite</th><th>Réponses</th><th>En tête</th><th>Statut</th></tr></thead><tbody>${T.map(s=>{const r=sRes(s),b=r.votants?Math.max(...r.n):0,i=r.n.indexOf(b);return `<tr data-act="vsond" data-id="${s.id}" tabindex="0"><td class="money">S${s.num}</td><td><b style="font-weight:600">${esc(s.question)}</b></td><td class="money">${esc(fmtD(s.fin)||'—')}</td><td class="money">${r.votants} / ${actifs().length}</td><td class="small">${r.votants&&(s.choix||[])[i]!=null?esc(s.choix[i])+' ('+pct(b,r.votants)+' %)':(r.votants?'voir le détail':'—')}</td><td>${SST[s.statut]||''}</td></tr>`}).join('')}</tbody></table>`:empty('Aucun sondage. Exemples : date du barbecue, intérêt pour un achat groupé, choix d’une animation…'))+
  card('Comment ça marche',`<div class="cb"><ol class="list"><li><b>Nouveau sondage</b> : question, choix (un par ligne), date limite.</li><li>Ouvrez le sondage : l’appli vous donne les textes à copier pour créer le formulaire <b>Tally</b> (n° de foyer + question) et le sondage de la <b>chaîne WhatsApp</b>.</li><li>Collez le lien Tally dans le sondage, puis <b>Annoncer sur le site</b> : une actualité avec le bouton « Je réponds » est créée ; téléchargez ensuite data.json (Portail membres) et déposez-le sur GitHub.</li><li>À la clôture : Tally → Submissions → Download → CSV, puis <b>Importer les réponses</b>. Seuls les n° de foyers actifs comptent, une voix par foyer (la dernière réponse l’emporte) ; les autres réponses sont mises de côté. Reportez si vous le souhaitez les chiffres du sondage WhatsApp.</li><li><b>Clore</b>, puis <b>Publier les résultats</b> sur le site.</li></ol></div>`)}
 function sondModal(id){const s=id?structuredClone(S.sondages[id]):{question:'',choix:[],multiple:false,fin:'',axe:'Convivialité',lien:'',statut:'brouillon',votes:{},inconnus:[],sids:[],wa:[]};
  const locked=id&&Object.keys(s.votes||{}).length;
@@ -1313,6 +1313,93 @@ function envView(id){const e=S.envois[id];if(!e)return;const st=envStat(e),Lg=eL
  ACT.enedit=()=>{ENV=structuredClone(S.envois[id]);if(!ENV.sections?.length)ENV.sections=[{titre:'',texte:'',sondage:''}];envForm(id)};
  ACT.endel=async()=>{if(await ask('Supprimer ce brouillon ?')){drop('envois',id);closeModal();render()}}}
 Object.assign(ACT,{envnew:()=>{ENV=envVide();envForm(uid())},envview:d=>{envLogs(d.id).then(()=>envView(d.id));envView(d.id)}});
+
+/* ---------- sondages à plusieurs questions (choix unique, choix multiple, nombre, texte) ---------- */
+const QTYPES=[['unique','Choix unique'],['multiple','Choix multiple'],['nombre','Nombre'],['texte','Texte court']];
+const qChoix=q=>['unique','multiple'].includes(q.type||'unique');
+const sQs=s=>Array.isArray(s.questions)&&s.questions.length?s.questions:[{id:'q1',type:s.multiple?'multiple':'unique',libelle:s.question,choix:s.choix||[]}];
+const isMulti=s=>Array.isArray(s.questions)&&(s.questions.length>1||(!!s.questions[0]&&!qChoix(s.questions[0])));
+const sVotes=sid=>L('votes').filter(v=>v.sondage===sid);
+const repDe=v=>v.reponses||(Array.isArray(v.choix)?{q1:v.choix}:{});
+const aDesVotes=id=>{const s=S.sondages[id];return !!(Object.keys(s?.votes||{}).length||sVotes(id).length)};
+let SQ=null;
+sondModal=function(id){const s=id?structuredClone(S.sondages[id]):{question:'',choix:[],multiple:false,fin:'',axe:'Convivialité',lien:'',statut:'brouillon',votes:{},inconnus:[],sids:[],wa:[]};
+ SQ={s,Q:structuredClone(id?sQs(s):[{id:'q1',type:'unique',libelle:'',choix:[]}])};sqForm(id)};
+function sqLire(){const s=SQ.s;s.question=$('#s_q').value.trim();s.fin=$('#s_f').value;s.axe=$('#s_x').value;if($('#s_l'))s.lien=$('#s_l').value.trim();
+ SQ.Q=[...document.querySelectorAll('.sq')].map((b,i)=>{const o=SQ.Q[i]||{};return {id:o.id||('q'+uid()),type:b.querySelector('.sq_t').value,libelle:b.querySelector('.sq_l').value.trim(),
+  choix:[...new Set(String(b.querySelector('.sq_c')?.value??(o.choix||[]).join('\n')).split('\n').map(x=>x.trim()).filter(Boolean))],unite:(b.querySelector('.sq_u')?.value??o.unite??'').trim(),campagne:b.querySelector('.sq_k')?.value??o.campagne??''}})}
+function sqForm(id){const s=SQ.s,Q=SQ.Q,verrou=!!id&&aDesVotes(id),un=Q.length===1&&qChoix(Q[0]);
+ const camp=cur=>opts([['','Aucune'],...campagnes().filter(c=>c.statut!=='cloturee'||c.id===cur).map(c=>[c.id,`C${c.num} – ${c.titre} (${c.unite||''})`])],cur);
+ modal(id?'Modifier le sondage S'+s.num:'Nouveau sondage',`${verrou?'<p class="note" style="margin:0 0 12px">Des réponses existent déjà : les questions et les choix ne peuvent plus changer (sinon les réponses ne correspondraient plus). Vous pouvez encore modifier le titre, la date limite, et relier une question « nombre » à une campagne.</p>':''}
+ <label>Titre du sondage<input id="s_q" value="${esc(s.question)}" placeholder="Barbecue de printemps · Besoins de chauffage 2027"></label>
+ <p class="small mute" style="margin:-6px 0 12px">Une seule question ? Le titre peut être la question elle-même (« Quelle date pour le barbecue ? »).</p>
+ ${Q.map((q,i)=>`<div class="sq" style="border:1px solid var(--line);border-radius:10px;padding:12px 12px 2px;margin-bottom:10px">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="font-weight:600">Question ${i+1}</b><span style="flex:1"></span>${Q.length>1&&!verrou?`<button class="btn s g" data-act="sqdel" data-i="${i}" aria-label="Retirer la question ${i+1}">${ico('trash')}</button>`:''}</div>
+  <div class="f2"><label>Intitulé<input class="sq_l" value="${esc(q.libelle||'')}" placeholder="${i?'Combien d’adultes ?':'Présent ?'}" ${verrou?'disabled':''}></label><label>Type<select class="sq_t" ${verrou?'disabled':''}>${opts(QTYPES,q.type||'unique')}</select></label></div>
+  ${qChoix(q)?`<label>Choix (un par ligne, 2 à 12)<textarea class="sq_c" style="min-height:80px" ${verrou?'disabled':''}>${esc((q.choix||[]).join('\n'))}</textarea></label>`:''}
+  ${q.type==='nombre'?`<div class="f2"><label>Unité<input class="sq_u" value="${esc(q.unite||'')}" placeholder="personnes, litres, stères, sacs…" ${verrou?'disabled':''}></label><label>Reporter dans la campagne<select class="sq_k">${camp(q.campagne||'')}</select></label></div>`:''}
+ </div>`).join('')}
+ ${verrou?'':`<button class="btn s" data-act="sqadd" style="margin-bottom:14px">${ico('plus')}Ajouter une question</button>`}
+ <div class="f2"><label>Date limite<input id="s_f" type="date" value="${esc(s.fin||'')}"></label><label>Axe<select id="s_x">${opts(AXES,s.axe)}</select></label></div>
+ ${un?`<label>Lien du formulaire Tally (facultatif)<input id="s_l" value="${esc(s.lien||'')}" placeholder="https://tally.so/r/…"></label>`:'<p class="small mute" style="margin:0">Sondage à plusieurs questions : les réponses se font par les e-mails avec sondage (Communication), un lien personnel par foyer. Pas de formulaire Tally ni de sondage WhatsApp.</p>'}`,
+ `${id?`<button class="btn d g" data-act="s_del">${ico('trash')}Supprimer</button><span class="sp"></span>`:''}<button class="btn" data-act="close">Annuler</button><button class="btn p" data-act="ok">Enregistrer</button>`,()=>{
+  sqLire();const s=SQ.s;let Q=SQ.Q;
+  if(!s.question){toast('Indiquez le titre du sondage.');return}if(s.lien&&!/^https:\/\//.test(s.lien)){toast('Le lien doit commencer par https://');return}
+  if(verrou){const O=sQs(S.sondages[id]);Q=O.map((o,i)=>({...o,...(o.type==='nombre'?{campagne:Q[i]?.campagne||''}:{})}))}
+  else{if(Q.length===1&&!Q[0].libelle)Q[0].libelle=s.question;
+   for(const [i,q] of Q.entries()){if(!q.libelle){toast(`Question ${i+1} : indiquez l’intitulé.`);return}
+    if(qChoix(q)&&(q.choix.length<2||q.choix.length>12)){toast(`Question ${i+1} : indiquez entre 2 et 12 choix différents.`);return}
+    if(!qChoix(q))delete q.choix;if(q.type!=='nombre'){delete q.unite;delete q.campagne}}}
+  const fc=Q.find(qChoix);s.questions=Q;if(!verrou){s.choix=fc?fc.choix:[];s.multiple=fc?.type==='multiple'}
+  if(!(Q.length===1&&qChoix(Q[0])))s.lien=s.lien||'';
+  const nid=id||uid();if(!id){s.num=Math.max(0,...sondages().map(x=>x.num||0))+1;s.cree=today()}
+  put('sondages',nid,s);closeModal();toast('Sondage enregistré');sondView(nid)},true);
+ document.querySelectorAll('.sq_t').forEach(e=>e.addEventListener('change',()=>{sqLire();sqForm(id)}));
+ ACT.sqadd=()=>{sqLire();SQ.Q.push({id:'q'+uid(),type:'nombre',libelle:'',unite:''});sqForm(id)};
+ ACT.sqdel=d=>{sqLire();SQ.Q.splice(+d.i,1);sqForm(id)};
+ ACT.s_del=async()=>{if(await ask('Supprimer ce sondage et ses résultats ?'))drop('sondages',id)}}
+
+const _sondViewBase=sondView;
+sondView=function(id){const s=S.sondages[id];if(!s)return;if(!isMulti(s))return _sondViewBase(id);
+ const Q=sQs(s),V=sVotes(id),A=actifs().length,fx=v=>S.foyers[v.foyer]||byNum(v.num);
+ const bloc=q=>{const R=V.map(v=>repDe(v)[q.id]);let h=`<div class="sec">${esc(q.libelle)}${q.type==='nombre'&&q.unite?` <span class="mute">(${esc(q.unite)})</span>`:''}</div>`;
+  if(qChoix(q)){const n=(q.choix||[]).map((c,k)=>R.filter(a=>Array.isArray(a)&&a.includes(k)).length),t=R.filter(a=>Array.isArray(a)&&a.length).length;h+=t?sBars({choix:q.choix},n,t,'foyer(s)'):'<p class="small mute">Pas encore de réponse.</p>'}
+  else if(q.type==='nombre'){const x=R.map(a=>Number(a)).filter(a=>a>=0&&!isNaN(a)&&R.length),tot=x.reduce((a,b)=>a+b,0),pos=x.filter(a=>a>0).length,c=q.campagne&&S.achats[q.campagne];
+   h+=`<div class="kpis" style="margin:4px 0 6px">${kpi(fmtN(tot)+' '+esc(q.unite||''),'Total')}${kpi(pos,'Foyers (quantité > 0)')}${kpi(pos?fmtN(Math.round(tot/pos*10)/10):'—','Moyenne par foyer concerné')}</div>${c?`<p class="small mute" style="margin:0">Reliée à la campagne C${c.num} – ${esc(c.titre)}.</p>`:''}`}
+  else{const T=V.map(v=>[fx(v),repDe(v)[q.id]]).filter(([,a])=>a);h+=T.length?`<ul class="list small">${T.map(([f,a])=>`<li><b style="font-weight:600">${esc(f?f.num+' – '+fNom(f):'?')}</b> : ${esc(a)}</li>`).join('')}</ul>`:'<p class="small mute">Pas encore de réponse.</p>'}
+  return h};
+ const court=(q,a)=>a==null||a===''?'':qChoix(q)?(a||[]).map(k=>(q.choix||[])[k]).join(', '):String(a);
+ const lien=Q.some(q=>q.type==='nombre'&&q.campagne&&S.achats[q.campagne]);
+ modal('S'+s.num+' · '+s.question,`<div class="row" style="margin-bottom:12px">${SST[s.statut]||''}<span class="small mute">${s.fin?'jusqu’au '+esc(fmtD(s.fin))+' · ':''}${Q.length} question${Q.length>1?'s':''} · axe ${esc(s.axe||'')} · réponses par e-mail (lien personnel)</span></div>
+ <p style="margin:0 0 6px"><b>${V.length}</b> foyer(s) ont répondu sur ${A} (${pct(V.length,A)} %).</p>
+ ${Q.map(bloc).join('')}
+ <details style="margin-top:14px"><summary class="small"><b>Réponses par foyer</b></summary>${V.length?`<table class="stack"><thead><tr><th>N°</th><th>Foyer</th>${Q.map(q=>`<th>${esc(q.libelle)}</th>`).join('')}</tr></thead><tbody>${V.sort((a,b)=>(a.num||0)-(b.num||0)).map(v=>{const f=fx(v),r=repDe(v);return `<tr><td class="money">${esc(v.num??'')}</td><td>${esc(f?fNom(f):'?')}</td>${Q.map(q=>`<td class="small">${esc(court(q,r[q.id]))}</td>`).join('')}</tr>`}).join('')}</tbody></table>`:'<p class="small mute">Aucune réponse.</p>'}</details>
+ ${s.statut==='ouvert'?'':`<p class="small mute" style="margin-top:12px">${s.statut==='clos'?'Sondage clos : les liens n’acceptent plus de réponse.':'Brouillon : ouvrez le sondage pour pouvoir le joindre à une communication.'}</p>`}`,
+ `<button class="btn" data-act="sond" data-id="${id}">${ico('edit')}Modifier</button><button class="btn" data-act="sqcsv" data-id="${id}">${ico('download')}Exporter</button>${lien?`<button class="btn" data-act="sqrep" data-id="${id}">${ico('shopping-cart')}Reporter dans les campagnes</button>`:''}${s.statut==='ouvert'?`<button class="btn p" data-act="sstat" data-id="${id}" data-v="clos">Clore</button>`:`<button class="btn p" data-act="sstat" data-id="${id}" data-v="ouvert">${s.statut==='clos'?'Rouvrir':'Ouvrir'}</button>`}<button class="btn" data-act="close">Fermer</button>`,null,true);
+ ACT.sqcsv=()=>{const rows=[['N° foyer','Foyer','Rue','Numéro',...Q.map(q=>q.libelle+(q.unite?` (${q.unite})`:''))],...V.map(v=>{const f=fx(v),r=repDe(v);return [v.num??'',f?fNom(f):'',f?.rue||'',f?.numero||'',...Q.map(q=>court(q,r[q.id]))]})];
+  save(`sondage-S${s.num}.csv`,csvOut(rows))};
+ ACT.sqrep=()=>sqReporter(id)};
+
+async function sqReporter(id){const s=S.sondages[id],Q=sQs(s).filter(q=>q.type==='nombre'&&q.campagne&&S.achats[q.campagne]),V=sVotes(id);
+ if(!Q.length)return toast('Aucune question « nombre » reliée à une campagne (Modifier le sondage).');
+ const plan=[];let resume=[];
+ for(const q of Q){const c=S.achats[q.campagne],K=cmdOf(q.campagne);let num=Math.max(0,...K.map(k=>k.num||0)),aj=0,mj=0,ego=0,zero=0;
+  for(const v of V){const val=Number(repDe(v)[q.id]);const fid=S.foyers[v.foyer]?v.foyer:byNum(v.num)?.id;if(!fid)continue;const f={...S.foyers[fid],id:fid};const ex=K.find(k=>k.foyerId===f.id);
+   if(!(val>0)){if(ex&&String(ex.source||'')==='sondage:'+id)zero++;continue}
+   if(ex){if(Number(ex.quantite)===val){ego++;continue}plan.push(['maj',ex.id,{...S.commandes[ex.id],quantite:val,note:[S.commandes[ex.id].note,`Quantité mise à jour par le sondage S${s.num}`].filter(Boolean).join(' · ')}]);mj++}
+   else{plan.push(['aj',uid(),{campId:q.campagne,num:++num,foyerId:f.id,nom:fNom(f),email:emails(f)[0]||'',gsm:mobiles(f)[0]||'',adresse:fAdr(f),quantite:val,actuel:'',note:`Sondage S${s.num}`,paye:false,source:'sondage:'+id}]);aj++}}
+  resume.push(`C${c.num} ${c.titre} : ${aj} ajout(s), ${mj} mise(s) à jour${ego?`, ${ego} déjà à jour`:''}${zero?`, ${zero} à vérifier (réponse passée à 0)`:''}`)}
+ if(!plan.length)return toast('Rien à reporter : les campagnes sont déjà à jour.');
+ if(!await ask('Reporter les réponses dans les campagnes ? '+resume.join(' · ')+'.'))return sondView(id);
+ for(const [,kid,d] of plan)put('commandes',kid,d);await chain;toast(`${plan.length} participation(s) reportée(s) dans les campagnes.`);sondView(id)}
+
+/* aperçu de l'e-mail : sondages à plusieurs questions */
+const _envApercuBase=envApercu;
+envApercu=function(id){_envApercuBase(id);
+ (ENV.sections||[]).filter(s=>s.titre||s.texte||s.sondage).forEach((x,i)=>{const q=x.sondage&&S.sondages[x.sondage];if(!q||!isMulti(q))return;
+  const bloc=[...document.querySelectorAll('#dlgB [style*="border-top"]')][i]?.querySelector('[style*="background:var(--hov)"]');if(!bloc)return;const Q=sQs(q),q1=Q[0];
+  bloc.innerHTML=`<p class="small mute" style="margin:0 0 4px;text-transform:uppercase">Sondage · ${esc(q.question)}</p>`+(qChoix(q1)?`<b style="font-weight:600">${esc(q1.libelle)}</b><p class="small mute" style="margin:2px 0 8px">Cliquez sur votre réponse — une voix par foyer.</p>${(q1.choix||[]).map(c=>`<span class="btn s p" style="margin:0 6px 6px 0;pointer-events:none">${esc(c)}</span>`).join('')}${Q.length>1?`<p class="small" style="margin:6px 0 0">Après le clic, une page s’ouvre pour : ${esc(Q.slice(1).map(x=>x.libelle).join(' · '))}.</p>`:''}`
+   :`${Q.map((x,k)=>`${k+1}. ${esc(x.libelle)}${x.unite?` (${esc(x.unite)})`:''}`).join('<br>')}<br><span class="btn s p" style="margin-top:8px;pointer-events:none">Répondre au sondage</span>`)})};
 /* ---------- connexion et données (Supabase) ---------- */
 const CFG=window.LP_CONFIG||{};
 let SB=null,wseq=0;
