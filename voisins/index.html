@@ -73,15 +73,16 @@ function login(msg){
  <p>Cette page permet aux membres de l’association de prévenir directement leurs voisins du quartier (absence, colis, petit service…). Utilisez l’adresse e-mail donnée lors de votre adhésion.</p>
  <div id="la"><label>Votre adresse e-mail<input id="le" type="email" autocomplete="email" inputmode="email" placeholder="prenom@exemple.be"></label>
  <button class="btn p w" id="lsend">Recevoir un code de connexion</button></div>
- <div id="lb" hidden><p>Un e-mail vient d’être envoyé à <b id="lto"></b>. Cliquez sur le lien qu’il contient, ou recopiez ici le code :</p>
+ <div id="lb" hidden><p>Un e-mail vient d’être envoyé à <b id="lto"></b>. <b>Recopiez ici le code à 6 chiffres</b> qu’il contient :</p>
  <label>Code reçu<input id="lc" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
- <button class="btn p w" id="lok">Se connecter</button><p class="small" style="margin-top:10px"><a href="#" id="lback">Changer d’adresse</a></p></div>
+ <button class="btn p w" id="lok">Se connecter</button><p class="small mute" style="margin:10px 0 0">Le lien de l’e-mail marche aussi, mais seulement s’il s’ouvre dans ce navigateur, sur cet appareil. Sur un autre appareil, utilisez le code.</p><p class="small" style="margin-top:10px"><a href="#" id="lback">Changer d’adresse</a></p></div>
  <p class="small mute" id="lm" role="status">${esc(msg||'Pas de mot de passe : un code vous est envoyé par e-mail. Pensez à regarder dans les indésirables.')}</p></div>`;
  const send=async()=>{const e=$('#le').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){$('#lm').textContent='Adresse e-mail invalide.';return}
   $('#lsend').disabled=true;$('#lm').textContent='Envoi…';
   const {error}=await SB.auth.signInWithOtp({email:e,options:{emailRedirectTo:PAGE,shouldCreateUser:true}});$('#lsend').disabled=false;
   if(error){$('#lm').textContent=/rate|limit|seconds/i.test(error.message)?'Trop de demandes : patientez une minute.':'Envoi impossible : '+error.message;return}
-  $('#la').hidden=true;$('#lb').hidden=false;$('#lto').textContent=e;$('#lm').textContent='Le lien et le code sont valables une heure.';setTimeout(()=>$('#lc').focus(),50)};
+  $('#la').hidden=true;$('#lb').hidden=false;$('#lto').textContent=e;$('#lm').textContent='Le code est valable une heure.';setTimeout(()=>$('#lc').focus(),50);
+  clearInterval(window.__lgPoll);window.__lgPoll=setInterval(async()=>{if(moi){clearInterval(window.__lgPoll);return}const {data}=await SB.auth.getSession();if(data?.session){clearInterval(window.__lgPoll);charger()}},3000)};
  const ok=async()=>{const t=$('#lc').value.replace(/\s/g,'');if(!/^\d{6,10}$/.test(t)){$('#lm').textContent='Recopiez le code reçu par e-mail.';return}
   $('#lm').textContent='Vérification…';const {data,error}=await SB.auth.verifyOtp({email:$('#lto').textContent,token:t,type:'email'});
   if(error||!data?.session){$('#lm').textContent='Code incorrect ou expiré.';return}charger()};
