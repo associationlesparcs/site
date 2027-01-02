@@ -31,6 +31,8 @@ p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:13px}
 .err{padding:12px 14px;border-radius:10px;background:var(--nob);margin-bottom:14px}
 .note{padding:12px 14px;border-radius:10px;background:var(--wab);margin-bottom:14px}
 button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pr{display:block;width:100%;min-height:48px;margin:6px 0 0;border:1px solid var(--pri);border-radius:10px;background:var(--pri);color:var(--on);font:inherit;font-weight:600;cursor:pointer}button.pr:disabled{opacity:.6}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}label .in{margin-top:4px}
 footer{font-size:12.5px;color:var(--mute);text-align:center;margin-top:24px}footer a{color:inherit}
 </style>
 </head>
@@ -46,30 +48,76 @@ footer{font-size:12.5px;color:var(--mute);text-align:center;margin-top:24px}foot
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?`${+m[3]}/${+m[2]}/${m[1]}`:''};
-const P=new URLSearchParams(location.search),T=P.get('t')||'',QID=P.get('q')||'',C=P.has('c')?parseInt(P.get('c'),10):null;
-const ERR={clos:'Ce sondage est terminé : les réponses ne sont plus acceptées.',lien_inconnu:'Ce lien n’est pas reconnu. Utilisez le lien reçu par e-mail.',choix_invalide:'Ce choix n’existe pas.',un_seul:'Une seule réponse possible à cette question.',aucun_choix:'Répondez au moins à une question.',nombre_invalide:'Indiquez un nombre positif (0 si aucun).'};
+const P=new URLSearchParams(location.search),S=P.get('s')||'',PAGE=location.origin+location.pathname;let T=P.get('t')||'';const QID=P.get('q')||'',C=P.has('c')?parseInt(P.get('c'),10):null;
+const ERR={clos:'Ce sondage est terminé : les réponses ne sont plus acceptées.',lien_inconnu:'Ce lien n’est pas reconnu. Utilisez le lien reçu par e-mail ou celui publié par l’association.',non_connecte:'Votre connexion a expiré : reconnectez-vous.',choix_invalide:'Ce choix n’existe pas.',un_seul:'Une seule réponse possible à cette question.',aucun_choix:'Répondez au moins à une question.',nombre_invalide:'Indiquez un nombre positif (0 si aucun).'};
 const CHOIX=q=>['unique','multiple'].includes(q.type||'unique');
 let info=null,msg='',R={};
 // on retire le choix de l'adresse : recharger la page ne revote pas
 if(C!==null)history.replaceState(null,'',location.pathname+'?t='+encodeURIComponent(T));
 function carte(h){app.innerHTML=`<div class="card">${h}</div>`}
 if(T==='TEST'){carte(`<h1>E-mail de test</h1><p>Ce lien vient d’un e-mail de test : votre clic n’a <b>pas</b> été enregistré.</p><p class="mute small" style="margin:0">Dans le vrai envoi, chaque foyer reçoit ses propres liens : un clic enregistre sa réponse, puis une page permet de répondre aux autres questions.</p>`)}
-else if(!window.supabase||!window.LP_CONFIG||!T){carte(`<div class="err" style="margin:0">Lien incomplet ou page indisponible. Utilisez le lien reçu par e-mail.</div>`)}
+else if(!window.supabase||!window.LP_CONFIG||(!T&&!S)){carte(`<div class="err" style="margin:0">Lien incomplet ou page indisponible. Utilisez le lien reçu par e-mail.</div>`)}
 else{
- const SB=supabase.createClient(LP_CONFIG.url,LP_CONFIG.anonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const SB=supabase.createClient(LP_CONFIG.url,LP_CONFIG.anonKey,S&&!T?{auth:{persistSession:true,detectSessionInUrl:true}}:{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  const erreur=e=>{const k=Object.keys(ERR).find(k=>String(e?.message||'').includes(k));return k?ERR[k]:'Enregistrement impossible pour le moment. Réessayez plus tard.'};
  const merci=()=>`<div class="ok" role="status"><b>Merci, ${Q().length>1?'vos réponses sont enregistrées':'votre réponse est enregistrée'}.</b> Vous pouvez encore ${Q().length>1?'les':'la'} modifier ci-dessous${info.fin?` jusqu’au ${esc(fmt(info.fin))}`:''}.</div>`;
  const Q=()=>info.questions||[];
  const simple=()=>Q().length===1&&CHOIX(Q()[0]);
  const envoyer=async(rep,partiel)=>{const {data,error}=await SB.rpc('vote_repondre',{p_jeton:T,p_reponses:rep,p_partiel:partiel});if(error){msg=`<div class="err" role="alert">${esc(erreur(error))}</div>`;return false}info=data;R=structuredClone(info.mes_reponses||{});msg=merci();return true};
- (async()=>{
+ async function demarrer(){
   const r=await SB.rpc('vote_info',{p_jeton:T});
   if(r.error||!r.data){carte(`<div class="err" style="margin:0">${esc(r.error?erreur(r.error):ERR.lien_inconnu)}</div>`);return}
   info=r.data;R=structuredClone(info.mes_reponses||{});
   if(C!==null&&info.ouvert){const q=Q().find(x=>x.id===QID)||Q()[0];
    if(q&&CHOIX(q)){const v=q.type==='multiple'?[...new Set([...(R[q.id]||[]),C])]:[C];await envoyer({[q.id]:v},true);if(Q().length>1)msg=`<div class="ok" role="status"><b>Merci, votre réponse « ${esc((q.choix||[])[C]??'')} » est enregistrée.</b> Complétez les autres questions ci-dessous, puis cliquez sur « Enregistrer mes réponses ».</div>`}}
   else if(!info.ouvert)msg=`<div class="note">${ERR.clos}</div>`;
-  rendre()})();
+  rendre()}
+
+ /* ---- lien commun (?s=) : connexion par e-mail, puis lien personnel du foyer ---- */
+ let obtenu=false;
+ async function lienCommun(){
+  const {data}=await SB.auth.getSession();
+  if(data?.session)return obtenir(data.session.user?.email);
+  connexion();
+  SB.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&s&&!obtenu)obtenir(s.user?.email)})}
+ async function obtenir(email){
+  if(obtenu)return;obtenu=true;clearInterval(window.__lgPoll);
+  carte(`<p class="mute" style="margin:0">Recherche de votre foyer…</p>`);
+  const {data,error}=await SB.rpc('vote_jeton_membre',{p_sondage:S});
+  if(error||!data?.jeton){obtenu=false;const m=String(error?.message||'');
+   if(m.includes('pas_membre')){carte(`<h1>Adresse non reconnue</h1><p>L’adresse <b>${esc(email||'')}</b> ne figure dans aucune fiche de membre actif de l’association.</p><p>Reconnectez-vous avec l’adresse donnée lors de votre adhésion. Si vous êtes membre et que cela ne marche pas, écrivez à <a href="mailto:hello@associationlesparcs.be">hello@associationlesparcs.be</a>.</p><button class="pr" id="vchg">Utiliser une autre adresse</button>`);
+    $('#vchg').onclick=async()=>{try{await SB.auth.signOut()}catch{}connexion()};return}
+   if(m.includes('non_connecte')){try{await SB.auth.signOut()}catch{}connexion();return}
+   carte(`<div class="err" style="margin:0">${esc(erreur(error))}</div>`);return}
+  T=data.jeton;
+  // le lien personnel remplace le lien commun : recharger la page ne redemande pas de code
+  history.replaceState(null,'',PAGE+'?t='+encodeURIComponent(T));
+  await demarrer()}
+ function connexion(msg){
+  carte(`<h1>Répondre au sondage</h1>
+  <p>Ce sondage est réservé aux membres de l’association : <b>une réponse par foyer</b>. Identifiez-vous avec l’adresse e-mail donnée lors de votre adhésion.</p>
+  <div id="la"><label>Votre adresse e-mail<input class="in" id="le" type="email" autocomplete="email" inputmode="email" placeholder="prenom@exemple.be"></label>
+  <button class="pr" id="lsend">Recevoir un code</button></div>
+  <div id="lb" hidden><p>Un e-mail vient d’être envoyé à <b id="lto"></b>. <b>Recopiez ici le code (8 chiffres)</b> qu’il contient :</p>
+  <label>Code reçu<input class="in" id="lc" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="12345678"></label>
+  <button class="pr" id="lok">Continuer</button>
+  <p class="small mute" style="margin:10px 0 0">Le lien de l’e-mail marche aussi, mais seulement s’il s’ouvre dans ce navigateur, sur cet appareil. Sinon, utilisez le code.</p>
+  <p class="small" style="margin:10px 0 0"><a href="#" id="lback">Changer d’adresse</a></p></div>
+  <p class="small mute" id="lm" role="status" style="margin:12px 0 0">${esc(msg||'Pas de mot de passe : un code vous est envoyé par e-mail. Pensez à regarder dans les indésirables.')}</p>`);
+  const send=async()=>{const e=$('#le').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){$('#lm').textContent='Adresse e-mail invalide.';return}
+   $('#lsend').disabled=true;$('#lm').textContent='Envoi…';
+   const {error}=await SB.auth.signInWithOtp({email:e,options:{emailRedirectTo:PAGE+'?s='+encodeURIComponent(S),shouldCreateUser:true}});$('#lsend').disabled=false;
+   if(error){$('#lm').textContent=/rate|limit|seconds/i.test(error.message)?'Trop de demandes en ce moment : réessayez dans quelques minutes.':'Envoi impossible : '+error.message;return}
+   $('#la').hidden=true;$('#lb').hidden=false;$('#lto').textContent=e;$('#lm').textContent='Le code est valable une heure.';setTimeout(()=>$('#lc').focus(),50);
+   clearInterval(window.__lgPoll);window.__lgPoll=setInterval(async()=>{if(obtenu){clearInterval(window.__lgPoll);return}const {data}=await SB.auth.getSession();if(data?.session)obtenir(data.session.user?.email)},3000)};
+  const ok=async()=>{const t=$('#lc').value.replace(/\s/g,'');if(!/^\d{6,10}$/.test(t)){$('#lm').textContent='Recopiez le code reçu par e-mail.';return}
+   $('#lok').disabled=true;$('#lm').textContent='Vérification…';const {data,error}=await SB.auth.verifyOtp({email:$('#lto').textContent,token:t,type:'email'});$('#lok').disabled=false;
+   if(error||!data?.session){$('#lm').textContent='Code incorrect ou expiré.';return}obtenir(data.session.user?.email)};
+  $('#lsend').onclick=send;$('#lok').onclick=ok;$('#lback').onclick=e=>{e.preventDefault();$('#la').hidden=false;$('#lb').hidden=true};
+  $('#le').onkeydown=e=>{if(e.key==='Enter')send()};$('#lc').onkeydown=e=>{if(e.key==='Enter')ok()};
+  setTimeout(()=>$('#le')?.focus(),50)}
+
+ if(T)demarrer();else lienCommun();
 
  function champ(q,i,ferme){const v=R[q.id],t=q.type||'unique';
   let h=`<fieldset class="qq" style="border:0;padding:0;margin:0 0 18px"><legend style="font-weight:600;margin-bottom:8px;padding:0">${Q().length>1?`${i+1}. `:''}${esc(q.libelle||'')}</legend>`;
